@@ -1,0 +1,131 @@
+# {{ ansible_managed }}
+# Managed by Ansible — edit config.yml and re-run `make deploy`.
+#
+# This file owns both listeners and is deliberately NOT certbot-managed: the
+# deploy rewrites it every run, so an in-place certbot edit would be lost.
+# Renewal still works — certbot writes to {{ tls.config_dir }}, which this reads.
+
+# --- HTTP --------------------------------------------------------------------
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ site.domain }};
+
+    # Left on plain HTTP so certificate renewal can answer the challenge.
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ site.web_root }};
+    }
+
+{% if tls_ready | default(false) %}
+    location / {
+        return 301 https://$host$request_uri;
+    }
+{% else %}
+    # No certificate yet — serve directly over HTTP until certbot has run.
+    root {{ site.web_root }};
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ $uri.html =404;
+    }
+{% endif %}
+}
+
+{% if tls_ready | default(false) %}
+# --- HTTPS -------------------------------------------------------------------
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ site.domain }};
+
+    ssl_certificate     {{ tls.config_dir }}/live/{{ site.domain }}/fullchain.pem;
+    ssl_certificate_key {{ tls.config_dir }}/live/{{ site.domain }}/privkey.pem;
+
+    # Settings are inline rather than `include options-ssl-nginx.conf`: that
+    # file is created by the python3-certbot-nginx plugin, which this playbook
+    # deliberately does not use. On a fresh machine it would not exist, and
+    # nginx refuses to start on a missing include.
+    #
+    # No ssl_dhparam either — the cipher list is ECDHE-only, so a DH parameter
+    # file is never consulted.
+    ssl_protocols             TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_ciphers               ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_session_cache         shared:SSL:10m;
+    ssl_session_timeout       1d;
+    ssl_session_tickets       off;
+
+    root {{ site.web_root }};
+    index index.html;
+    charset utf-8;
+
+    # nginx inherits add_header into a nested block only if that block declares
+    # none of its own. Every location below that sets one therefore repeats
+    # these, or they silently vanish from those responses.
+{% set sec_headers %}
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "{{ security.headers.x_frame_options }}" always;
+        add_header Referrer-Policy "{{ security.headers.referrer_policy }}" always;
+{% endset %}
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "{{ security.headers.x_frame_options }}" always;
+    add_header Referrer-Policy "{{ security.headers.referrer_policy }}" always;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/javascript application/javascript
+               application/json image/svg+xml;
+
+    # --- Payment routing -----------------------------------------------------
+    # Course buttons link here, never to a payment provider, so the India link
+    # is never delivered to a visitor outside India.
+    #
+    # 302 not 301: a 301 is cached by the browser forever, leaving someone who
+    # travels stuck with the wrong currency. no-store stops a proxy serving one
+    # country's answer to another's visitor.
+{% for course in payments.courses %}
+    location = /pay/{{ course.key }} {
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex" always;
+{{ sec_headers }}
+        return 302 $pay_{{ course.key | replace('-', '_') }};
+    }
+{% endfor %}
+
+    # --- Routing -------------------------------------------------------------
+    # Pages live at /<slug>/index.html, so a trailing-slash URL maps directly.
+    location / {
+        try_files $uri $uri/ $uri.html =404;
+    }
+
+    error_page 404 /404.html;
+    location = /404.html {
+        internal;
+    }
+
+    # --- Caching -------------------------------------------------------------
+    location /assets/ {
+        access_log off;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+{{ sec_headers }}
+    }
+
+    # HTML is always revalidated so an edit goes live immediately.
+    location ~* \.html$ {
+        add_header Cache-Control "no-cache" always;
+{{ sec_headers }}
+    }
+
+    location ~* \.(woff2?|ttf)$ {
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+{{ sec_headers }}
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}
+{% endif %}

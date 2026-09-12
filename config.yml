@@ -1,0 +1,132 @@
+# ============================================================================
+#  Hanku — single source of truth for the site and its server.
+#
+#  Read by both halves of the system:
+#    build.py               site URL, form endpoints, course keys
+#    deployment/site.yml    everything else, via Ansible
+#
+#  Change a value here, run `make deploy`, done. No other file needs editing.
+# ============================================================================
+
+site:
+  domain: dev.hanku.com
+  # Origin used for canonical / og:url tags and form redirects.
+  url: https://dev.hanku.com
+  # Where nginx serves the built files from.
+  web_root: /var/www/html
+  # vhosts for domains this server used to answer for. Their nginx config is
+  # removed on the next deploy so they stop being served. Certificates are left
+  # in place — harmless, and they simply expire.
+  retire_domains:
+    - hanku.compgeom.com
+
+server:
+  # How Ansible reaches the box. Deliberately an address, not site.domain:
+  # deployment then keeps working while the site's DNS is being moved, and a
+  # half-propagated record cannot point a deploy at the wrong machine.
+  host: 173.230.140.93
+  user: root
+  # Set false if the remote user is not root (tasks then use become/sudo).
+  is_root: true
+
+tls:
+  enabled: true
+  # Let's Encrypt sends expiry warnings here.
+  email: info@hanku.com
+  # true issues an untrusted test certificate — useful while debugging, since
+  # Let's Encrypt rate-limits real issuance to 5 per week per domain.
+  staging: false
+  # Where certbot keeps everything. live/<domain>/ holds the certificate;
+  # options-ssl-nginx.conf and ssl-dhparams.pem sit directly under it. Change
+  # only if certbot is configured with a non-standard --config-dir.
+  config_dir: /etc/letsencrypt
+
+security:
+  fail2ban:
+    enabled: true
+    # NEVER ban these. The machine you deploy from belongs here: a deploy makes
+    # several connections in quick succession, which is exactly the pattern
+    # fail2ban exists to punish. Omitting it can lock you out of your own box.
+    allow_ips:
+      - 216.82.53.8
+    bantime: 1h
+    findtime: 10m
+    maxretry: 5
+    # Leave unset to use the distribution's default, which is the safe choice:
+    # action names differ across fail2ban versions (nftables-multiport was
+    # removed in 1.1). Set explicitly only if you need a specific one.
+    banaction: ""
+
+  firewall:
+    enabled: true
+    # Opened inbound; everything else is denied. The SSH port MUST be here or
+    # enabling the firewall cuts off this deploy — the role asserts that before
+    # touching anything.
+    #   22  SSH
+    #   80  HTTP: the redirect to HTTPS, and certbot's renewal challenge
+    #   443 HTTPS
+    allow_ports: [22, 80, 443]
+
+  # Sent on every HTML and asset response.
+  headers:
+    x_frame_options: SAMEORIGIN
+    referrer_policy: strict-origin-when-cross-origin
+
+geoip:
+  # DB-IP's free country database: no account, no licence key, CC-BY.
+  # Swap for MaxMind GeoLite2 by changing url_template and db_path together.
+  enabled: true
+  db_path: /var/lib/GeoIP/country.mmdb
+  url_template: "https://download.db-ip.com/free/dbip-country-lite-{month}.mmdb.gz"
+  # Refresh monthly — a stale database silently misplaces more visitors.
+  auto_update: true
+
+forms:
+  # Any service accepting a plain HTML POST works. No JavaScript involved, so
+  # the forms still submit with scripts blocked.
+  action: https://api.web3forms.com/submit
+  access_key: "24b6a1f1-d8f2-48be-9060-24e91a7cd572"
+  from_name: Hanku Website
+  success_path: /message-received/
+
+  # The Google Classroom form on /thank-you/ is deliberately separate: it is
+  # destined for an internal Python service. Point this at it when it exists.
+  classroom_action: https://api.web3forms.com/submit
+
+payments:
+  # Every course button links to /pay/<key> on our own site. nginx reads the
+  # visitor's country and redirects: India to Razorpay, everyone else to Stripe.
+  # The provider URLs never appear in the HTML, so a US visitor cannot read the
+  # India link out of the page source.
+  #
+  # `default` MUST be the higher-priced link. Every failure — VPN, private IP,
+  # stale database, failed lookup — lands there. Paying full price by mistake is
+  # refundable; handing a US buyer the India price is not.
+  india_country_code: IN
+
+  # Refuse to deploy Stripe test-mode links (buy.stripe.com/test_...), which
+  # render a convincing checkout and take no money. Set false only while
+  # deliberately testing with them.
+  #
+  # Razorpay has no equivalent marker in the URL — its test and live pages look
+  # identical — so that side cannot be checked automatically. Verify it by
+  # loading the page.
+  require_live_links: true
+
+  courses:
+    - key: intro-to-ai
+      name: Intro to AI
+      default: https://buy.stripe.com/bJe3cvbB79ZhbsT7RY3gk0H
+      india: https://axisbpayments.razorpay.com/pl_TarmKczgZhQmIY/view?course_id=intro-to-ai
+
+    - key: foundations-for-ai
+      name: Foundations for AI
+      default: https://buy.stripe.com/cNi14nfRn3ATcwX1tA3gk0D
+      india: https://axisbpayments.razorpay.com/pl_Tav6UQ6klUBt1X/view?course_id=foundations-for-ai
+
+      # The site calls this course "Applied Machine Learning"; its URL is still
+      # /in-depth-ai/, and both payment dashboards list it under the new name.
+    - key: in-depth-ai
+      name: Applied Machine Learning
+      default: https://buy.stripe.com/3cI00j5cJefx54vfkq3gk0G
+      india: https://axisbpayments.razorpay.com/pl_Tav509LrticPKH/view?course_id=applied-machine-learning

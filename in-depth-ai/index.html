@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Applied Machine Learning – Hanku</title>
+  <meta name="description" content="A comprehensive programming course designed to give you all the knowledge required to get hands on building AI solutions.">
+  <link rel="canonical" href="https://dev.hanku.com/in-depth-ai/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hanku">
+  <meta property="og:title" content="Applied Machine Learning – Hanku">
+  <meta property="og:description" content="A comprehensive programming course designed to give you all the knowledge required to get hands on building AI solutions.">
+  <meta property="og:url" content="https://dev.hanku.com/in-depth-ai/">
+  <meta property="og:image" content="https://dev.hanku.com/assets/img/hanku_with_name_vertical.svg">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="shortcut icon" href="/assets/img/Hanku-cropped-tight-70x90-1.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/Hanku-cropped-favicon-90x113-1.png">
+
+  <link rel="preload" href="/assets/fonts/Garet-Book.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/main.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="topbar">
+  <div class="topbar__inner">
+    <div class="topbar__contact">
+      <a class="topbar__link" href="tel:+14843542985">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11 10.2c-.4-.4-1-.4-1.4 0l-.7.7a12 12 0 0 1-3.8-3.8l.7-.7c.4-.4.4-1 0-1.4L4.4 3.6a1 1 0 0 0-1.4 0l-.8.8c-.6.6-.7 1.5-.4 2.3A15.8 15.8 0 0 0 9.3 15c.8.3 1.7.2 2.3-.4l.8-.8c.4-.4.4-1 0-1.4L11 10.2Z"/></svg>
+        484-354-2985
+      </a>
+      <a class="topbar__link" href="mailto:info@hanku.com">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 5.5 8 9l6-3.5M2.8 4h10.4c.4 0 .8.4.8.9v6.2c0 .5-.4.9-.8.9H2.8a.9.9 0 0 1-.8-.9V4.9c0-.5.4-.9.8-.9Z"/></svg>
+        info@hanku.com
+      </a>
+    </div>
+    <div class="social">
+      <a class="social__link" href="https://www.facebook.com/" aria-label="Facebook">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 16V9h2.3l.4-2.7H9.5V4.6c0-.8.2-1.3 1.3-1.3h1.4V.9C12 .9 11.2.8 10.2.8 8.2.8 6.8 2 6.8 4.3v2H4.5V9h2.3v7h2.7Z"/></svg>
+      </a>
+      <a class="social__link" href="https://www.instagram.com/" aria-label="Instagram">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4c2.1 0 2.4 0 3.3.1.8 0 1.2.2 1.5.3.4.1.6.3.9.6.3.3.5.5.6.9.1.3.3.7.3 1.5 0 .9.1 1.2.1 3.3s0 2.4-.1 3.3c0 .8-.2 1.2-.3 1.5-.1.4-.3.6-.6.9-.3.3-.5.5-.9.6-.3.1-.7.3-1.5.3-.9 0-1.2.1-3.3.1s-2.4 0-3.3-.1c-.8 0-1.2-.2-1.5-.3a2.4 2.4 0 0 1-.9-.6 2.4 2.4 0 0 1-.6-.9c-.1-.3-.3-.7-.3-1.5 0-.9-.1-1.2-.1-3.3s0-2.4.1-3.3c0-.8.2-1.2.3-1.5.1-.4.3-.6.6-.9.3-.3.5-.5.9-.6.3-.1.7-.3 1.5-.3.9 0 1.2-.1 3.3-.1M8 0C5.8 0 5.6 0 4.7.1c-.9 0-1.5.2-2 .4-.6.2-1 .5-1.5 1S.5 2.1.3 2.7c-.2.5-.4 1.1-.4 2C0 5.6 0 5.8 0 8s0 2.4.1 3.3c0 .9.2 1.5.4 2 .2.6.5 1 1 1.5s.9.8 1.4 1c.5.2 1.1.4 2 .4.9 0 1.1.1 3.3.1s2.4 0 3.3-.1c.9 0 1.5-.2 2-.4.6-.2 1-.5 1.5-1s.8-.9 1-1.5c.2-.5.4-1.1.4-2 0-.9.1-1.1.1-3.3s0-2.4-.1-3.3c0-.9-.2-1.5-.4-2-.2-.6-.5-1-1-1.5s-.9-.8-1.5-1c-.5-.2-1.1-.4-2-.4C10.4 0 10.2 0 8 0Zm0 3.9a4.1 4.1 0 1 0 0 8.2 4.1 4.1 0 0 0 0-8.2Zm0 6.8a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4Zm5.2-7a1 1 0 1 1-1.9 0 1 1 0 0 1 1.9 0Z"/></svg>
+      </a>
+      <a class="social__link" href="https://www.linkedin.com/" aria-label="LinkedIn">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 16H.3V5.3h3.3V16ZM1.9 3.9A1.9 1.9 0 1 1 1.9 0a1.9 1.9 0 0 1 0 3.9ZM16 16h-3.3v-5.2c0-1.2 0-2.8-1.7-2.8s-2 1.3-2 2.7V16H5.7V5.3H8.9v1.5h.1c.4-.9 1.5-1.8 3.1-1.8 3.3 0 3.9 2.2 3.9 5V16Z"/></svg>
+      </a>
+      <a class="social__link" href="mailto:info@hanku.com" aria-label="Email">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h13c.6 0 1 .4 1 1v7c0 .6-.4 1-1 1h-13c-.6 0-1-.4-1-1v-7c0-.6.4-1 1-1Zm.4 1.3v.5L8 9.1l6.1-3.8v-.5H1.9Zm12.2 1.9L8.4 10.3a.8.8 0 0 1-.8 0L1.9 6.7v4.5h12.2V6.7Z"/></svg>
+      </a>
+    </div>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="masthead__inner">
+    <a class="masthead__logo" href="/" aria-label="Hanku — home">
+      <img src="/assets/img/hanku_with_name_vertical.svg" width="80" height="109" alt="Hanku">
+    </a>
+
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+
+    <nav class="nav" id="primary-nav" aria-label="Main">
+      <ul class="nav__list">
+        <li><a class="nav__link" href="/">Welcome</a></li>
+        <li><a class="nav__link" href="/about-us/">About Hanku</a></li>
+        <li><a class="nav__link" href="/corporate-ai-training/">Corporate AI Training</a></li>
+        <li><a class="nav__link" href="/enroll-now/" aria-current="page">Enroll Now</a></li>
+      </ul>
+      <a class="btn btn--nav" href="https://classroom.google.com/">Sign into Classroom</a>
+    </nav>
+  </div>
+</header>
+
+
+<main id="main">
+<section class="hero-split">
+  <div class="hero-split__text">
+    <h1>Applied Machine Learning</h1>
+    <p>A comprehensive programming course designed to give you all the knowledge required to get hands on building AI solutions.</p>
+    <a class="btn" href="/pay/in-depth-ai">Enroll Now</a>
+  </div>
+  <div class="hero-split__media">
+    <img src="/assets/img/InDepthAI-1024x545.jpeg" width="1024" height="545" alt="Applied Machine Learning">
+  </div>
+</section>
+
+<section class="section section--course">
+  <div class="container">
+    <h2>Who This Course Is For</h2>
+    <p>This program is built for motivated learners who want to move beyond surface-level AI tutorials and develop real, applied expertise. Whether you&#8217;re a student preparing for a technical career, a professional pivoting into AI/ML, or a self-directed learner ready to commit to a rigorous, hands-on curriculum.</p>
+    <p>It&#8217;s a strong fit if you:</p>
+    <p>
+      &#8211; Are comfortable with (or willing to build) basic programming skills &#8211; the course uses Python, NumPy, and PyTorch throughout<br>
+      &#8211; Want to understand AI from first principles, not just how to call an API<br>
+      &#8211; Are interested in the full spectrum of modern AI: from the math underneath machine learning to computer vision systems to physical robotics<br>
+      &#8211; Learn best through practice. The curriculum is built around hands-on exercises, coding practice, and a hardware build (a line-following robot)<br>
+      &#8211; Are planning for further study or a career in machine learning, computer vision, robotics, or applied AI engineering
+    </p>
+    <p>No prior AI/ML experience is required, but a foundation in high school-level math (algebra, some familiarity with functions and graphs) will help you get the most out of the early modules.</p>
+
+
+<div class="accordion">
+  <div class="accordion__item">
+    <h3 style="margin: 0;">
+      <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="in-depth-ai-course-description">
+        <span class="accordion__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></span>
+        Course Description
+      </button>
+    </h3>
+    <div class="accordion__panel" id="in-depth-ai-course-description">
+        <p>The Applied Machine Learning Program is a comprehensive, four-part curriculum that takes learners from the mathematical foundations of machine learning through to advanced computer vision and hands-on robotics. Building both the theoretical understanding and the practical skills needed to work with modern AI systems.</p>
+        <p>The program is organized into four progressive modules:</p>
+        <p><strong>Machine Learning I:</strong> starts from the ground up: the motivation behind ML, essential tools (NumPy, PyTorch, Matplotlib/Seaborn), and the core math – linear algebra, calculus, and probability – needed to understand how models learn. From there, students move into supervised and unsupervised learning, covering classic algorithms like KNN, classification, and clustering, along with the practical skills of splitting data, diagnosing overfitting, and measuring model performance using scikit-learn.</p>
+        <p><strong>Machine Learning II:</strong> builds directly on that foundation, moving into applied and modern ML techniques: the perceptron, shallow vs. deep neural networks, loss functions, gradient descent, and exploratory data analysis. The module closes with two of the most important topics in modern AI – reinforcement learning and transformers.</p>
+        <p><strong>Computer Vision:</strong> teaches students how machines “see,” starting with image formation, filtering, and classical feature descriptors, then progressing into neural network-based vision: CNNs, transformers, and recurrent architectures. Advanced topics include generative models, 3D representation and depth estimation, motion and optical flow, radiance fields (NeRFs), and vision-language models – closing with a critical look at fairness, bias, and ethics in computer vision, and a final project presentation.</p>
+        <p><strong>Robotics:</strong> grounds everything in the physical world. Students learn electrical circuits, digital signal processing, motors, and robot assembly, then move into embedded systems (Arduino/Raspberry Pi) and MicroPython programming. The module culminates in a capstone build: students assemble and program a working line-following robot, complete with sensor integration, collision detection, and hands-on debugging of firmware, software, communications, and hardware.</p>
+        <p>Together, these four modules give students a rare combination: deep conceptual understanding paired with practical, buildable skills across the full AI stack – from math and models to vision and machines.</p>
+    </div>
+  </div>
+  <div class="accordion__item">
+    <h3 style="margin: 0;">
+      <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="in-depth-ai-course-objectives">
+        <span class="accordion__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></span>
+        Course Objectives
+      </button>
+    </h3>
+    <div class="accordion__panel" id="in-depth-ai-course-objectives">
+        <p>By progressing through this program, students will:</p>
+        <p>– Build a solid mathematical foundation in linear algebra, calculus, and probability as they apply to machine learning</p>
+        <p>– Learn to manipulate data and build models using industry-standard tools, including NumPy, PyTorch, and scikit-learn</p>
+        <p>– Understand and apply core machine learning techniques, including supervised and unsupervised learning, classification, clustering, and regression</p>
+        <p>– Learn to evaluate and improve models, including diagnosing overfitting/underfitting, managing bias-variance tradeoffs, and measuring accuracy</p>
+        <p>– Progress to applied and advanced ML topics, including deep neural networks, loss functions, gradient descent, reinforcement learning, and transformers</p>
+        <p>– Understand how computer vision systems work, from classical image processing (filtering, features, image pyramids) to modern deep learning approaches (CNNs, transformers, generative models)</p>
+        <p>– Explore advanced vision topics such as 3D representation, depth estimation, motion analysis, and vision-language models</p>
+        <p>– Critically examine fairness, bias, and ethical considerations in AI and computer vision systems</p>
+        <p>– Gain hands-on experience with robotics hardware, including circuits, motors, embedded systems (Arduino/Raspberry Pi), and sensors</p>
+        <p>– Design, assemble, and program a functioning robot, applying skills in firmware, software, and hardware debugging</p>
+    </div>
+  </div>
+  <div class="accordion__item">
+    <h3 style="margin: 0;">
+      <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="in-depth-ai-course-outcomes">
+        <span class="accordion__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></span>
+        Course Outcomes
+      </button>
+    </h3>
+    <div class="accordion__panel" id="in-depth-ai-course-outcomes">
+        <p>Upon successful completion of this program, students will be able to:</p>
+        <p>– Confidently read, discuss, and apply the foundational math and algorithms behind modern machine learning systems</p>
+        <p>– Build, train, and evaluate machine learning models using real-world tools and workflows (NumPy, PyTorch, scikit-learn)</p>
+        <p>– Design and implement computer vision pipelines, from classical image processing techniques to deep learning-based approaches like CNNs and transformers</p>
+        <p>– Evaluate AI systems not just for performance, but for fairness, bias, and robustness</p>
+        <p>– Apply reinforcement learning and generative modeling concepts to practical problems</p>
+        <p>– Assemble and program a physical robot from the ground up — including sensor integration, motor control, and embedded programming</p>
+        <p>– Debug complex systems across firmware, software, hardware, and communication layers</p>
+        <p>– Present and defend a completed technical project, as demonstrated through the program’s project presentations and final robotics demonstration</p>
+        <p>– Enter further study or entry-level roles in machine learning, computer vision, or robotics with a well-rounded, portfolio-ready skill set</p>
+    </div>
+  </div>
+</div>
+<div class="accordion accordion--joined">
+  <div class="accordion__item">
+    <h3 style="margin: 0;">
+      <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="help-registering">
+        <span class="accordion__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></span>
+        Need Help Registering?
+      </button>
+    </h3>
+    <div class="accordion__panel" id="help-registering">
+      <p>Contact Us for Assistance.</p>
+      <form class="form" action="https://api.web3forms.com/submit" method="post">
+        <input type="hidden" name="subject" value="Hanku — registration help: Applied Machine Learning">
+      <!-- Shared form plumbing. Provider is set by FORM_ACTION in build.py. -->
+      <input type="hidden" name="access_key" value="24b6a1f1-d8f2-48be-9060-24e91a7cd572">
+      <input type="hidden" name="from_name" value="Hanku Website">
+      <input type="hidden" name="redirect" value="https://dev.hanku.com/message-received/">
+
+      <!-- Honeypots: invisible to people, filled in by naive bots.
+           `botcheck` is what Web3Forms checks; `_gotcha` is Formspree's, kept
+           so switching provider needs no markup change. -->
+      <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off"
+             aria-hidden="true" style="display: none;">
+      <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"
+             aria-hidden="true" style="display: none;">
+        <div class="form-grid">
+          <label class="form-field">
+            <span class="visually-hidden">First Name</span>
+            <input type="text" name="first_name" placeholder="First Name *" required>
+          </label>
+          <label class="form-field">
+            <span class="visually-hidden">Last Name</span>
+            <input type="text" name="last_name" placeholder="Last Name *" required>
+          </label>
+          <label class="form-field">
+            <span class="visually-hidden">Email</span>
+            <input type="email" name="email" placeholder="Email *" required>
+          </label>
+          <label class="form-field">
+            <span class="visually-hidden">Phone number</span>
+            <input type="tel" name="phone" placeholder="Phone number">
+          </label>
+          <label class="form-field form-field--full">
+            <span class="visually-hidden">Reason for contact</span>
+            <select name="reason">
+              <option value="">Reason for Contact</option>
+              <option>Issues/Troubleshooting</option>
+              <option>Course Selection</option>
+              <option>Pricing</option>
+              <option>General Question</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label class="form-field form-field--full">
+            <span class="visually-hidden">How can we help?</span>
+            <textarea name="message" placeholder="How Can We Help?"></textarea>
+          </label>
+        </div>
+        <button class="btn" type="submit" style="margin-top: 18px;">Contact us</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+    <p class="text-center" style="margin-top: 40px;">
+      <a class="btn btn--wide" href="/pay/in-depth-ai">Enroll Now</a>
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="site-footer__grid">
+    <div>
+      <h2>Contact Info</h2>
+      <p>75 Valley Stream Parkway Malvern, PA 19355</p>
+      <p><a href="mailto:info@hanku.com">info@hanku.com</a></p>
+      <p class="site-footer__phone">Call: <a href="tel:+14843542985">484-354-2985</a></p>
+    </div>
+
+    <div>
+      <h2>Services</h2>
+      <ul class="site-footer__menu">
+        <li><a href="/corporate-ai-training/">Corporate AI Training</a></li>
+        <li><a href="/enroll-now/" aria-current="page">Enroll Now</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>Site Links</h2>
+      <ul class="site-footer__menu">
+        <li><a href="https://classroom.google.com/">Log Into Classroom</a></li>
+        <li><a href="/about-us/">About Hanku</a></li>
+        <li><a href="mailto:info@hanku.com">Contact Us</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="site-footer__social">
+    <a href="https://www.facebook.com/" aria-label="Facebook">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 16V9h2.3l.4-2.7H9.5V4.6c0-.8.2-1.3 1.3-1.3h1.4V.9C12 .9 11.2.8 10.2.8 8.2.8 6.8 2 6.8 4.3v2H4.5V9h2.3v7h2.7Z"/></svg>
+    </a>
+    <a href="https://www.instagram.com/" aria-label="Instagram">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4c2.1 0 2.4 0 3.3.1.8 0 1.2.2 1.5.3.4.1.6.3.9.6.3.3.5.5.6.9.1.3.3.7.3 1.5 0 .9.1 1.2.1 3.3s0 2.4-.1 3.3c0 .8-.2 1.2-.3 1.5-.1.4-.3.6-.6.9-.3.3-.5.5-.9.6-.3.1-.7.3-1.5.3-.9 0-1.2.1-3.3.1s-2.4 0-3.3-.1c-.8 0-1.2-.2-1.5-.3a2.4 2.4 0 0 1-.9-.6 2.4 2.4 0 0 1-.6-.9c-.1-.3-.3-.7-.3-1.5 0-.9-.1-1.2-.1-3.3s0-2.4.1-3.3c0-.8.2-1.2.3-1.5.1-.4.3-.6.6-.9.3-.3.5-.5.9-.6.3-.1.7-.3 1.5-.3.9 0 1.2-.1 3.3-.1M8 0C5.8 0 5.6 0 4.7.1c-.9 0-1.5.2-2 .4-.6.2-1 .5-1.5 1S.5 2.1.3 2.7c-.2.5-.4 1.1-.4 2C0 5.6 0 5.8 0 8s0 2.4.1 3.3c0 .9.2 1.5.4 2 .2.6.5 1 1 1.5s.9.8 1.4 1c.5.2 1.1.4 2 .4.9 0 1.1.1 3.3.1s2.4 0 3.3-.1c.9 0 1.5-.2 2-.4.6-.2 1-.5 1.5-1s.8-.9 1-1.5c.2-.5.4-1.1.4-2 0-.9.1-1.1.1-3.3s0-2.4-.1-3.3c0-.9-.2-1.5-.4-2-.2-.6-.5-1-1-1.5s-.9-.8-1.5-1c-.5-.2-1.1-.4-2-.4C10.4 0 10.2 0 8 0Zm0 3.9a4.1 4.1 0 1 0 0 8.2 4.1 4.1 0 0 0 0-8.2Zm0 6.8a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4Zm5.2-7a1 1 0 1 1-1.9 0 1 1 0 0 1 1.9 0Z"/></svg>
+    </a>
+    <a href="https://www.linkedin.com/" aria-label="LinkedIn">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 16H.3V5.3h3.3V16ZM1.9 3.9A1.9 1.9 0 1 1 1.9 0a1.9 1.9 0 0 1 0 3.9ZM16 16h-3.3v-5.2c0-1.2 0-2.8-1.7-2.8s-2 1.3-2 2.7V16H5.7V5.3H8.9v1.5h.1c.4-.9 1.5-1.8 3.1-1.8 3.3 0 3.9 2.2 3.9 5V16Z"/></svg>
+    </a>
+  </div>
+</footer>
+
+<button class="to-top" type="button" aria-label="Go to top">
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg>
+</button>
+
+
+<script src="/assets/js/main.js" defer></script>
+</body>
+</html>

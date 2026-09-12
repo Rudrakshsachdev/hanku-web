@@ -1,0 +1,12 @@
+      <!-- Shared form plumbing. Provider is set by FORM_ACTION in build.py. -->
+      <input type="hidden" name="access_key" value="{{form_key}}">
+      <input type="hidden" name="from_name" value="{{form_from_name}}">
+      <input type="hidden" name="redirect" value="{{form_success_url}}">
+
+      <!-- Honeypots: invisible to people, filled in by naive bots.
+           `botcheck` is what Web3Forms checks; `_gotcha` is Formspree's, kept
+           so switching provider needs no markup change. -->
+      <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off"
+             aria-hidden="true" style="display: none;">
+      <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"
+             aria-hidden="true" style="display: none;">

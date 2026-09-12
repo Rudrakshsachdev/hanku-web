@@ -1,0 +1,74 @@
+---
+# ============================================================================
+#  Hanku — provision and deploy.
+#
+#    make deploy      full run
+#    make check       dry run, shows diffs, changes nothing
+#
+#  Safe to run repeatedly and safe on a bare Ubuntu machine: it installs nginx,
+#  fail2ban, the GeoIP2 module and a TLS certificate, then publishes the site.
+#  Every task is idempotent — a second run reports no changes.
+# ============================================================================
+
+- import_playbook: resolve-target.yml
+
+- name: Provision and deploy the Hanku site
+  hosts: web
+  gather_facts: true
+  become: "{{ not (cfg.server.is_root | default(true)) }}"
+
+  vars_files:
+    - ../config.yml
+
+  pre_tasks:
+    - name: Confirm this is a Debian-family host
+      ansible.builtin.assert:
+        that: ansible_facts.os_family == "Debian"
+        fail_msg: >-
+          These roles use apt and Debian package names. Host reports
+          '{{ ansible_facts.os_family }}'.
+        quiet: true
+
+    - name: Refresh the apt cache when stale
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      tags: [packages]
+
+  roles:
+    - role: common
+      tags: [common, packages]
+
+    - role: firewall
+      when: security.firewall.enabled | default(true)
+      tags: [firewall, security]
+
+    - role: fail2ban
+      when: security.fail2ban.enabled | default(true)
+      tags: [fail2ban, security]
+
+    - role: geoip
+      when: geoip.enabled | default(true)
+      tags: [geoip, nginx]
+
+    - role: nginx
+      tags: [nginx]
+
+    # The site must exist before certbot's webroot challenge can be served.
+    - role: website
+      tags: [website, content]
+
+    - role: certbot
+      when: tls.enabled | default(true)
+      tags: [certbot, tls]
+
+  post_tasks:
+    - name: Summarise
+      ansible.builtin.debug:
+        msg:
+          - "site       https://{{ site.domain }}/"
+          - "web root   {{ site.web_root }}"
+          - "courses    {{ payments.courses | map(attribute='key') | join(', ') }}"
+          - "TLS        {{ 'enabled' if tls.enabled else 'disabled' }}"
+          - "fail2ban   {{ 'enabled' if security.fail2ban.enabled else 'disabled' }}"
+          - "firewall   {{ security.firewall.allow_ports | join(', ') if security.firewall.enabled else 'disabled' }}"

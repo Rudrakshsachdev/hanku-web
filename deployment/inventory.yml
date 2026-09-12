@@ -1,0 +1,9 @@
+# The web host is not listed here on purpose.
+#
+# site.yml reads ../config.yml and registers the target with add_host, so the
+# server address lives in exactly one place. This file only needs to give
+# Ansible somewhere to start.
+all:
+  hosts:
+    localhost:
+      ansible_connection: local

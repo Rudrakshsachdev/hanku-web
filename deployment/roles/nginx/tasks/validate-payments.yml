@@ -1,0 +1,70 @@
+---
+# Checks on the payment links before they are baked into the nginx map.
+# Runs on every `make deploy` and every `make config`.
+#
+# These are cheap and they guard real money: a wrong link here either takes no
+# payment at all, or takes the wrong amount, and nothing downstream would
+# notice.
+
+- name: Every course has both a default and an India link
+  ansible.builtin.assert:
+    that:
+      - item.default is defined and item.default | length > 0
+      - item.india is defined and item.india | length > 0
+    fail_msg: "Course '{{ item.key }}' is missing a payment link."
+    quiet: true
+  loop: "{{ payments.courses }}"
+  loop_control: { label: "{{ item.key }}" }
+
+- name: Payment links are https and carry no leftover placeholder
+  ansible.builtin.assert:
+    that:
+      - item.1 is match('https://')
+      - "'REPLACE' not in item.1"
+    fail_msg: "Course '{{ item.0 }}' has an unusable link: {{ item.1 }}"
+    quiet: true
+  loop: "{{ payments.courses | map(attribute='key') | zip(payments.courses | map(attribute='default'))
+            | list + payments.courses | map(attribute='key') | zip(payments.courses | map(attribute='india')) | list }}"
+  loop_control: { label: "{{ item.0 }}" }
+
+- name: The default link must not be an India link
+  # `default` serves everyone outside India. If a Razorpay page ended up there,
+  # the whole world would be offered India pricing — the one failure that
+  # cannot be recovered after the fact.
+  ansible.builtin.assert:
+    that: "'razorpay' not in item.default | lower"
+    fail_msg: >-
+      Course '{{ item.key }}' has a Razorpay page as its `default` link. That
+      would give India pricing to every country. Swap `default` and `india`.
+    quiet: true
+  loop: "{{ payments.courses }}"
+  loop_control: { label: "{{ item.key }}" }
+
+- name: Find Stripe test-mode links
+  ansible.builtin.set_fact:
+    payments_test_links: >-
+      {{ payments.courses | selectattr('default', 'search', 'buy\.stripe\.com/test_')
+                          | map(attribute='key') | list }}
+
+- name: Refuse to publish test-mode links
+  # buy.stripe.com/test_... renders a normal-looking checkout and takes no
+  # money. Set payments.require_live_links to false in config.yml while
+  # deliberately testing with them.
+  ansible.builtin.assert:
+    that: payments_test_links | length == 0
+    fail_msg: >-
+      These courses point at Stripe TEST links, which accept no payment:
+      {{ payments_test_links | join(', ') }}.
+      Replace them in config.yml, or set payments.require_live_links: false
+      to deploy them on purpose.
+    quiet: true
+  when: payments.require_live_links | default(true)
+
+- name: Warn that test-mode links are being published on purpose
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ payments_test_links | join(', ') }} use Stripe TEST links and
+      will take no money. require_live_links is false.
+  when:
+    - not (payments.require_live_links | default(true))
+    - payments_test_links | length > 0

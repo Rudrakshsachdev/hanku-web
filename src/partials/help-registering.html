@@ -1,0 +1,51 @@
+<div class="accordion accordion--joined">
+  <div class="accordion__item">
+    <h3 style="margin: 0;">
+      <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="help-registering">
+        <span class="accordion__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></span>
+        Need Help Registering?
+      </button>
+    </h3>
+    <div class="accordion__panel" id="help-registering">
+      <p>Contact Us for Assistance.</p>
+      <form class="form" action="{{form_action}}" method="post">
+        <input type="hidden" name="subject" value="Hanku — registration help: {{page_name}}">
+{{include: partials/form-hidden.html}}
+        <div class="form-grid">
+          <label class="form-field">
+            <span class="visually-hidden">First Name</span>
+            <input type="text" name="first_name" placeholder="First Name *" required>
+          </label>
+          <label class="form-field">
+            <span class="visually-hidden">Last Name</span>
+            <input type="text" name="last_name" placeholder="Last Name *" required>
+          </label>
+          <label class="form-field">
+            <span class="visually-hidden">Email</span>
+            <input type="email" name="email" placeholder="Email *" required>
+          </label>
+          <label class="form-field">
+            <span class="visually-hidden">Phone number</span>
+            <input type="tel" name="phone" placeholder="Phone number">
+          </label>
+          <label class="form-field form-field--full">
+            <span class="visually-hidden">Reason for contact</span>
+            <select name="reason">
+              <option value="">Reason for Contact</option>
+              <option>Issues/Troubleshooting</option>
+              <option>Course Selection</option>
+              <option>Pricing</option>
+              <option>General Question</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label class="form-field form-field--full">
+            <span class="visually-hidden">How can we help?</span>
+            <textarea name="message" placeholder="How Can We Help?"></textarea>
+          </label>
+        </div>
+        <button class="btn" type="submit" style="margin-top: 18px;">Contact us</button>
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,43 @@
+---
+# Connectivity and readiness check. Changes nothing.
+#   make ping
+
+- import_playbook: resolve-target.yml
+
+- name: Check the target is reachable and suitable
+  hosts: web
+  gather_facts: true
+  vars_files:
+    - ../config.yml
+
+  tasks:
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          - "reached     {{ ansible_user }}@{{ ansible_host }} on port {{ ansible_port | default(22) }}"
+          - "os          {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }} ({{ ansible_facts.distribution_release }})"
+          - "arch        {{ ansible_facts.architecture }}"
+          - "python      {{ ansible_facts.python_version }}"
+          - "nginx       {{ 'installed' if nginx_present.stat.exists else 'not installed' }}"
+          - "certificate {{ 'present' if cert_present.stat.exists else 'none yet — certbot will issue one' }}"
+          - "web root    {{ 'exists' if webroot_present.stat.exists else 'will be created' }}"
+      vars:
+        nginx_present: "{{ probe_nginx }}"
+        cert_present: "{{ probe_cert }}"
+        webroot_present: "{{ probe_webroot }}"
+
+  pre_tasks:
+    - name: Look for nginx
+      ansible.builtin.stat:
+        path: /usr/sbin/nginx
+      register: probe_nginx
+
+    - name: Look for an existing certificate
+      ansible.builtin.stat:
+        path: "{{ tls.config_dir }}/live/{{ site.domain }}/fullchain.pem"
+      register: probe_cert
+
+    - name: Look for the web root
+      ansible.builtin.stat:
+        path: "{{ site.web_root }}"
+      register: probe_webroot

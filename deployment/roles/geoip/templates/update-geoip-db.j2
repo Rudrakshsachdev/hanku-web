@@ -1,0 +1,23 @@
+#!/bin/sh
+# {{ ansible_managed }}
+#
+# Refresh the country database nginx uses for payment routing, then reload.
+# An ageing database silently misplaces a growing share of visitors — they get
+# the default (Stripe) link, which is the safe direction, but still wrong.
+set -e
+
+for offset in 0 1; do
+    month=$(date -u -d "-${offset} month" +%Y-%m)
+    url="{{ geoip.url_template | replace('{month}', '${month}') }}"
+
+    if curl -fsSL -o /tmp/dbip.mmdb.gz "$url"; then
+        gunzip -f /tmp/dbip.mmdb.gz
+        install -m 644 /tmp/dbip.mmdb {{ geoip.db_path }}
+        rm -f /tmp/dbip.mmdb
+        nginx -t && systemctl reload nginx
+        exit 0
+    fi
+done
+
+echo "update-geoip-db: no database available for this month or last" >&2
+exit 1

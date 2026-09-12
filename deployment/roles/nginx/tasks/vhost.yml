@@ -1,0 +1,71 @@
+---
+# Rendering the vhost is a separate file because the certbot role includes it
+# again after obtaining a certificate: the first pass is HTTP-only (nginx will
+# not start referencing a certificate that does not exist yet), the second
+# adds the TLS listener.
+
+- name: Look for an existing certificate
+  ansible.builtin.stat:
+    path: "{{ tls.config_dir }}/live/{{ site.domain }}/fullchain.pem"
+  register: nginx_cert
+
+- name: Render the vhost
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "/etc/nginx/sites-available/{{ site.domain }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    tls_ready: "{{ nginx_cert.stat.exists }}"
+  notify: Reload nginx
+
+- name: Enable the vhost
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ site.domain }}"
+    dest: "/etc/nginx/sites-enabled/{{ site.domain }}"
+    state: link
+  notify: Reload nginx
+  # In check mode the file this depends on was rendered for the diff but not
+  # written, so there is nothing to link to / operate on yet.
+  when: not ansible_check_mode
+
+- name: Find other enabled vhosts claiming this domain
+  # deploy.sh named the vhost 'hanku'; this playbook names it after the domain.
+  # Both would sit in sites-enabled at once, and nginx silently ignores the
+  # later one — so the deploy would appear to succeed while the old config kept
+  # serving. Only vhosts declaring OUR server_name are touched; anything else
+  # on the box is left alone.
+  ansible.builtin.shell:
+    cmd: >-
+      grep -rl 'server_name[[:space:]].*{{ site.domain }}' /etc/nginx/sites-enabled/ 2>/dev/null
+      | grep -v '/{{ site.domain }}$' || true
+  register: nginx_conflicts
+  changed_when: false
+  check_mode: false
+
+- name: Disable them
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ nginx_conflicts.stdout_lines }}"
+  notify: Reload nginx
+
+- name: Retire vhosts for domains this server no longer serves
+  # Listed in site.retire_domains. Without this, an old vhost keeps answering
+  # for its domain, and whichever sorts first also becomes the default server
+  # for unmatched requests.
+  ansible.builtin.file:
+    path: "/etc/nginx/sites-enabled/{{ item }}"
+    state: absent
+  loop: "{{ site.retire_domains | default([]) }}"
+  notify: Reload nginx
+
+- name: Validate the whole configuration
+  ansible.builtin.command: nginx -t
+  register: nginx_test
+  changed_when: false
+  failed_when: nginx_test.rc != 0
+  # Nothing to validate in check mode — the config was rendered to a temp file
+  # for the diff, not written, and nginx may not even be installed.
+  when: not ansible_check_mode

@@ -1,0 +1,7 @@
+#!/bin/sh
+# {{ ansible_managed }}
+#
+# certbot renews the certificate without touching nginx, so the running server
+# keeps serving the old one until it is reloaded. This hook fires after every
+# successful renewal.
+nginx -t && systemctl reload nginx

@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# Managed by Ansible — edit config.yml and re-run `make deploy`.
+
+[DEFAULT]
+# Never banned. See security.fail2ban.allow_ips in config.yml.
+ignoreip = 127.0.0.1/8 ::1 {{ security.fail2ban.allow_ips | join(' ') }}
+
+bantime  = {{ security.fail2ban.bantime }}
+findtime = {{ security.fail2ban.findtime }}
+maxretry = {{ security.fail2ban.maxretry }}
+{% if security.fail2ban.banaction is defined and security.fail2ban.banaction %}
+
+# Pinned in config.yml. Left unset by default: the action names have changed
+# between fail2ban releases (nftables-multiport was dropped in 1.1), and the
+# distribution default is always one that exists on that distribution.
+banaction = {{ security.fail2ban.banaction }}
+{% endif %}
+
+[sshd]
+enabled = true
+mode    = aggressive
+# Ubuntu no longer ships rsyslog by default, so /var/log/auth.log may not
+# exist. Read SSH failures from the journal instead, which is always there.
+backend = systemd

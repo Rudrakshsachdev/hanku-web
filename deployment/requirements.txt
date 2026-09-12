@@ -1,0 +1,10 @@
+# Controller-side tooling. `make install-deps` installs these into
+# .venv-ansible/ so the deployment does not depend on whatever Ansible happens
+# to be on PATH.
+#
+# Pinned as a set on purpose: pip resolves a mutually compatible Ansible and
+# Jinja2. Mixing an old system Ansible with a newer Jinja2 produces
+#   cannot import name 'environmentfilter' from 'jinja2.filters'
+# which silently disables half of Ansible's filters.
+ansible>=9.0
+PyYAML>=6.0

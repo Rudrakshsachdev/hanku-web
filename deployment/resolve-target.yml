@@ -1,0 +1,22 @@
+---
+# Resolves the deployment target from config.yml and registers it as the `web`
+# group. Imported by every playbook here so the server address lives in exactly
+# one place and no inventory file needs editing.
+
+- name: Resolve the target host from config.yml
+  hosts: localhost
+  gather_facts: false
+  tags: [always]
+  tasks:
+    - name: Load configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../config.yml"
+        name: cfg
+
+    - name: Register the web host
+      ansible.builtin.add_host:
+        name: hanku-web
+        groups: web
+        ansible_host: "{{ cfg.server.host }}"
+        ansible_user: "{{ cfg.server.user }}"
+      changed_when: false

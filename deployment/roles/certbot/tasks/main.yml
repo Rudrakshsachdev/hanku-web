@@ -1,0 +1,90 @@
+---
+# Obtain a Let's Encrypt certificate, then re-render the vhost so it gains its
+# TLS listener.
+#
+# Webroot mode is used rather than `certbot --nginx`: the nginx plugin edits
+# the vhost in place, and this deploy overwrites that file on every run, so
+# those edits would be silently lost. Webroot only writes to certbot's own
+# which the vhost reads.
+
+- name: Install certbot
+  ansible.builtin.apt:
+    name: certbot
+    state: present
+
+- name: Ensure the renewal hook directory exists
+  ansible.builtin.file:
+    path: "{{ tls.config_dir }}/renewal-hooks/deploy"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Look for an existing certificate
+  ansible.builtin.stat:
+    path: "{{ tls.config_dir }}/live/{{ site.domain }}/fullchain.pem"
+  register: certbot_cert
+
+- name: Obtain a certificate
+  when: not certbot_cert.stat.exists
+  block:
+    - name: Check the domain resolves to this host
+      # Without this certbot fails opaquely, and repeated failures count
+      # against Let's Encrypt's rate limit.
+      ansible.builtin.command: "getent hosts {{ site.domain }}"
+      register: certbot_dns
+      changed_when: false
+      failed_when: false
+
+    - name: Fail clearly when DNS is not ready
+      ansible.builtin.assert:
+        that: certbot_dns.rc == 0
+        fail_msg: >-
+          {{ site.domain }} does not resolve. Point an A record at this server
+          before requesting a certificate.
+        quiet: true
+
+    - name: Request it
+      ansible.builtin.command:
+        argv:
+          - certbot
+          - certonly
+          - --webroot
+          - --webroot-path={{ site.web_root }}
+          - --config-dir={{ tls.config_dir }}
+          - --domain={{ site.domain }}
+          - --email={{ tls.email }}
+          - --agree-tos
+          - --non-interactive
+          - --keep-until-expiring
+          - "{{ '--staging' if tls.staging | default(false) else '--no-eff-email' }}"
+      register: certbot_run
+      changed_when: "'Successfully received certificate' in certbot_run.stdout"
+
+    - name: Re-render the vhost now that TLS is available
+      ansible.builtin.include_role:
+        name: nginx
+        tasks_from: vhost
+
+- name: Ensure the renewal timer is running
+  # certbot.timer ships with the package; absent until it is really installed.
+  # The package ships certbot.timer; renewal is automatic twice daily.
+  ansible.builtin.systemd:
+    name: certbot.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+  failed_when: false
+
+- name: Reload nginx after a renewal
+  # A template, not copy-with-content: `ansible_managed` is provided by the
+  # template module and is undefined in an inline Jinja string.
+  ansible.builtin.template:
+    src: reload-nginx.sh.j2
+    dest: "{{ tls.config_dir }}/renewal-hooks/deploy/reload-nginx.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  # The hook directory is created earlier in this same run; in check mode it
+  # does not exist yet, so writing into it would fail.
+  when: not ansible_check_mode

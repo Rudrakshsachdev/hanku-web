@@ -1,0 +1,44 @@
+---
+# Host firewall.
+#
+# Ordering is not cosmetic here. Rules are added BEFORE the firewall is
+# enabled — enabling first would drop the SSH connection this play is running
+# over, leaving the box unreachable and the deploy half-finished.
+
+- name: Refuse to configure a firewall that would lock us out
+  # The port Ansible is connected on must be in the allow list. Catching this
+  # here costs nothing; discovering it after `ufw enable` means console access.
+  ansible.builtin.assert:
+    that: ansible_port | default(22) | int in (security.firewall.allow_ports | map('int') | list)
+    fail_msg: >-
+      security.firewall.allow_ports is {{ security.firewall.allow_ports }} but
+      this deploy is connected on port {{ ansible_port | default(22) }}.
+      Enabling ufw would cut off SSH. Add that port to config.yml first.
+    quiet: true
+
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Allow the configured ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item | string }}"
+    proto: tcp
+  loop: "{{ security.firewall.allow_ports }}"
+
+- name: Deny everything else inbound
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Allow outbound
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Enable the firewall
+  # Last, once the rules above are in place.
+  community.general.ufw:
+    state: "{{ 'enabled' if security.firewall.enabled else 'disabled' }}"

@@ -1,0 +1,81 @@
+---
+# Build the static site locally, then mirror it to the web root.
+
+- name: Build the site
+  ansible.builtin.command: python3 build.py
+  args:
+    chdir: "{{ playbook_dir }}/.."
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: website_build
+  changed_when: "'built' in website_build.stdout"
+  tags: [build]
+
+- name: Check what would be published
+  # A dry run first. Cheap insurance: if a virtualenv, a cache or a config file
+  # is about to be served, stop before it reaches the web root.
+  ansible.builtin.command:
+    cmd: >-
+      rsync -rn --delete
+      --exclude=/.* --exclude=__pycache__/ --exclude=*.pyc
+      --exclude=/src/ --exclude=/tmp/ --exclude=/docs/ --exclude=/deployment/
+      --exclude=/node_modules/ --exclude=/build.py --exclude=/config.yml
+      --exclude=/Makefile --exclude=/README.md --exclude=.DS_Store
+      --out-format=%n ./ /tmp/hanku-publish-check/
+    chdir: "{{ playbook_dir }}/.."
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  check_mode: false
+  register: publish_list
+
+- name: Refuse to publish development files
+  ansible.builtin.assert:
+    that:
+      - publish_list.stdout_lines | select('search', '(^|/)\\.venv|site-packages|__pycache__|^config\\.yml|^build\\.py|^deployment/') | list | length == 0
+    fail_msg: >-
+      The publish set contains files that must never be served:
+      {{ publish_list.stdout_lines | select('search', '(^|/)\\.venv|site-packages|__pycache__|^config\\.yml|^build\\.py|^deployment/') | list | join(', ') }}
+    quiet: true
+
+- name: Publish
+  # --delete makes the web root an exact mirror of the build: anything not in
+  # the build is removed. Sources, docs and the deployment tree are excluded —
+  # nothing but what nginx serves is ever copied.
+  ansible.posix.synchronize:
+    src: "{{ playbook_dir }}/../"
+    dest: "{{ site.web_root }}/"
+    archive: true
+    delete: true
+    compress: true
+    rsync_opts:
+      # Deny-listing what to skip is fragile — anything new in the repo root is
+      # published by default, and a stray virtualenv or cache directory ends up
+      # publicly served. So: every dot-entry at the root goes first, then the
+      # known development paths by name.
+      - "--exclude=/.*"            # .git .gitignore .claude .venv* .DS_Store
+      - "--exclude=__pycache__/"
+      - "--exclude=*.pyc"
+      - "--exclude=/src/"
+      - "--exclude=/tmp/"
+      - "--exclude=/docs/"
+      - "--exclude=/deployment/"
+      - "--exclude=/node_modules/"
+      - "--exclude=/build.py"
+      - "--exclude=/config.yml"
+      - "--exclude=/Makefile"
+      - "--exclude=/README.md"
+      - "--exclude=.DS_Store"
+  tags: [sync]
+
+- name: Make everything readable by nginx
+  # rsync preserves the local mode; this guarantees www-data can read what root
+  # wrote, which is the usual cause of a sudden 403.
+  ansible.builtin.file:
+    path: "{{ site.web_root }}"
+    mode: u=rwX,go=rX
+    recurse: true
+  # Nothing has been synced in check mode, and the directory may not exist.
+  when: not ansible_check_mode

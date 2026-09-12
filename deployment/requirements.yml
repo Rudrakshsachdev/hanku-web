@@ -1,0 +1,9 @@
+# Collections this playbook needs.
+#   ansible-galaxy collection install -r requirements.yml
+#
+# Already bundled if you installed the full `ansible` package rather than
+# `ansible-core`.
+#
+collections:
+  - name: ansible.posix      # synchronize (rsync), used by the website role
+  - name: community.general  # ufw, used by the firewall role

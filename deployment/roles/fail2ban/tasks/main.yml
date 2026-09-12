@@ -1,0 +1,41 @@
+---
+# SSH brute-force protection.
+#
+# The deploy machine is whitelisted. A deploy opens several connections in
+# quick succession — precisely the pattern fail2ban punishes — so without the
+# whitelist this role can lock you out of your own server.
+
+- name: Refuse to proceed without a whitelist
+  ansible.builtin.assert:
+    that:
+      - security.fail2ban.allow_ips is defined
+      - security.fail2ban.allow_ips | length > 0
+    fail_msg: >-
+      security.fail2ban.allow_ips is empty in config.yml. Add the public IP you
+      deploy from, or fail2ban may ban you mid-deploy.
+    quiet: true
+
+- name: Install fail2ban
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+
+- name: Configure jails
+  # jail.local overrides the packaged jail.conf, which apt replaces on upgrade.
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Enable and start fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    enabled: true
+    state: started
+  # A service cannot be started in check mode: the package install was only
+  # simulated, so the unit file does not exist yet. Skipped rather than left to
+  # fail, so `make check` completes on a fresh machine.
+  when: not ansible_check_mode

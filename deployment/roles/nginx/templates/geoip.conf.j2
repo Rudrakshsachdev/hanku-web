@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+# Managed by Ansible — edit payments: in config.yml and re-run `make deploy`.
+#
+# Country-based payment routing. Loaded into the http block from conf.d/.
+
+geoip2 {{ geoip.db_path }} {
+    auto_reload 60m;
+    $geoip2_country_code country iso_code;
+}
+
+# `default` catches every country AND the unknown case: a private IP, a VPN we
+# cannot place, a stale database, a lookup that fails. It is therefore always
+# the higher-priced link. Failing expensive is refundable; failing cheap is not.
+{% for course in payments.courses %}
+
+# {{ course.name }}
+map $geoip2_country_code $pay_{{ course.key | replace('-', '_') }} {
+    default  {{ course.default }};
+    {{ payments.india_country_code }}       {{ course.india }};
+}
+{% endfor %}

@@ -1,0 +1,72 @@
+---
+# The country database nginx uses to route payments.
+#
+# DB-IP's free edition needs no account and no licence key, which is why it is
+# the default. nginx will not start if the file is missing, so this role runs
+# before the nginx role.
+
+- name: Install the nginx GeoIP2 module
+  ansible.builtin.apt:
+    name: libnginx-mod-http-geoip2
+    state: present
+
+- name: Create the database directory
+  ansible.builtin.file:
+    path: "{{ geoip.db_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Check whether a database is already present
+  ansible.builtin.stat:
+    path: "{{ geoip.db_path }}"
+  register: geoip_db
+
+- name: Download the country database
+  # DB-IP publishes a new file monthly. Try this month, then last month — early
+  # in the month the new one may not be posted yet.
+  when: not geoip_db.stat.exists
+  block:
+    - name: Fetch
+      ansible.builtin.get_url:
+        url: "{{ geoip.url_template | replace('{month}', item) }}"
+        dest: /tmp/dbip-country.mmdb.gz
+        mode: "0644"
+        timeout: 60
+      loop:
+        - "{{ '%Y-%m' | strftime(ansible_facts.date_time.epoch | int) }}"
+        - "{{ '%Y-%m' | strftime((ansible_facts.date_time.epoch | int) - 2678400) }}"
+      register: geoip_fetch
+      failed_when: false
+
+    - name: Fail clearly if every attempt failed
+      ansible.builtin.assert:
+        that: geoip_fetch.results | selectattr('failed', 'equalto', false) | list | length > 0
+        fail_msg: >-
+          Could not download a GeoIP country database from
+          {{ geoip.url_template }}. Check outbound HTTPS from the server.
+        quiet: true
+
+    - name: Unpack into place
+      ansible.builtin.shell: |
+        set -o pipefail
+        gunzip -c /tmp/dbip-country.mmdb.gz > {{ geoip.db_path }}
+        chmod 644 {{ geoip.db_path }}
+      args:
+        executable: /bin/bash
+        creates: "{{ geoip.db_path }}"
+
+    - name: Remove the download
+      ansible.builtin.file:
+        path: /tmp/dbip-country.mmdb.gz
+        state: absent
+
+- name: Install the monthly refresh job
+  when: geoip.auto_update | default(true)
+  ansible.builtin.template:
+    src: update-geoip-db.j2
+    dest: /etc/cron.monthly/update-geoip-db
+    owner: root
+    group: root
+    mode: "0755"

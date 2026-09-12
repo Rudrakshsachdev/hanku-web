@@ -1,0 +1,43 @@
+---
+# Baseline the machine so every later role can assume its packages exist.
+
+- name: Check whether the universe component is enabled
+  # Minimal cloud images often ship with main only. fail2ban lives in universe,
+  # so without this the deploy dies several tasks later with a confusing
+  # "No package matching 'fail2ban' is available".
+  ansible.builtin.command: apt-cache policy
+  register: common_apt_policy
+  changed_when: false
+  check_mode: false
+
+- name: Enable the universe component
+  when: "'universe' not in common_apt_policy.stdout"
+  # Runs even under --check. It only adds a repository component — nothing is
+  # installed — and without it every later package check in a dry run would
+  # report a false failure. Ansible's own apt cache refresh behaves the same way.
+  block:
+    - name: Install add-apt-repository
+      ansible.builtin.apt:
+        name: software-properties-common
+        state: present
+      check_mode: false
+
+    - name: Add universe
+      ansible.builtin.command: add-apt-repository --yes universe
+      check_mode: false
+      register: common_universe
+      changed_when: "'Adding component' in common_universe.stdout"
+
+    - name: Refresh the package index
+      ansible.builtin.apt:
+        update_cache: true
+      check_mode: false
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - curl          # geoip database download, health checks
+      - gzip          # geoip database is shipped gzipped
+      - rsync         # website role syncs with it
+      - ca-certificates
+    state: present
