@@ -15,6 +15,7 @@ its metadata, e.g.
 Output is plain static HTML — nginx serves the root directly, no runtime needed.
 """
 
+import hashlib
 import pathlib
 import re
 import sys
@@ -36,14 +37,14 @@ with CONFIG_PATH.open(encoding="utf-8") as handle:
     CONFIG = yaml.safe_load(handle)
 
 SITE_URL = CONFIG["site"]["url"]
+SOCIAL = CONFIG["social"]
 FORM_ACTION = CONFIG["forms"]["action"]
 FORM_KEY = CONFIG["forms"]["access_key"]
 FORM_FROM_NAME = CONFIG["forms"]["from_name"]
 FORM_SUCCESS_PATH = CONFIG["forms"]["success_path"]
-CLASSROOM_FORM_ACTION = CONFIG["forms"]["classroom_action"]
 
 # Nav items whose links get aria-current="page" on their own page.
-NAV_KEYS = ("home", "about", "corporate", "enroll")
+NAV_KEYS = ("home", "about", "hiring", "jobseekers", "corporate", "enroll")
 
 # Each course button points at /pay/<key> on our own site; nginx resolves that
 # to a provider URL based on the visitor's country. See config.yml.
@@ -51,6 +52,18 @@ ENROLL_PATHS = {
     course["key"]: "/pay/" + course["key"]
     for course in CONFIG["payments"]["courses"]
 }
+
+def asset_version(relative_path):
+    """Short content hash for cache-busting.
+
+    Assets are served with `immutable, max-age=1y`, which is right for
+    performance but means a browser will never re-fetch a file whose URL has
+    not changed. Without this a returning visitor keeps their stale CSS after
+    every deploy — the styles silently stop matching the markup.
+    """
+    data = (ROOT / relative_path).read_bytes()
+    return hashlib.sha256(data).hexdigest()[:10]
+
 
 def read(path):
     return path.read_text(encoding="utf-8")
@@ -100,6 +113,10 @@ def main():
     if FORM_KEY.startswith("REPLACE_"):
         print('note: FORM_KEY is a placeholder — contact forms will not deliver')
 
+    css_v = asset_version("assets/css/main.css")
+    js_v = asset_version("assets/js/main.js")
+    print(f"assets: css {css_v}  js {js_v}")
+
     for page in pages:
         meta, body = parse(read(page))
         active = meta.get("nav", "")
@@ -108,7 +125,6 @@ def main():
         # Page name without the " – Hanku" suffix, for form subject lines.
         page_name = meta.get("title", "Hanku").split(" – ")[0]
         body = body.replace("{{page_name}}", page_name)
-        body = body.replace("{{classroom_form_action}}", CLASSROOM_FORM_ACTION)
         body = body.replace("{{form_from_name}}", FORM_FROM_NAME)
         body = body.replace("{{form_success_url}}", SITE_URL + FORM_SUCCESS_PATH)
         body = body.replace("{{form_action}}", FORM_ACTION)
@@ -129,9 +145,16 @@ def main():
             ("description", meta.get("description", "")),
             ("path", meta.get("path", "/")),
             ("site_url", SITE_URL),
+            ("css_version", css_v),
+            ("js_version", js_v),
             ("header", apply_nav(header, active)),
             ("footer", apply_nav(footer, active)),
             ("content", body.rstrip() + "\n"),
+            # These live inside the header and footer partials, so they must be
+            # substituted after those have been inserted into the layout.
+            ("social_facebook", SOCIAL["facebook"]),
+            ("social_instagram", SOCIAL["instagram"]),
+            ("social_linkedin", SOCIAL["linkedin"]),
         ):
             html = html.replace("{{%s}}" % key, value)
 

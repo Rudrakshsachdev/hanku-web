@@ -204,6 +204,7 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 40px 0; }
 .grid--cards { gap: 52px; }
 .grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid--split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
 
 .text-center { text-align: center; }
@@ -456,6 +457,8 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 40px 0; }
   background: linear-gradient(180deg, rgba(26, 26, 26, 0.92) 0%, var(--purple) 100%);
 }
 .hero__inner { position: relative; z-index: 1; width: 100%; max-width: 1220px; }
+/* Sits flush on top of the headline — no gap, matching the live site. */
+.hero__mark { width: 100px; height: auto; margin: 0 auto; }
 .hero h1 { color: var(--white); margin-bottom: 20px; }
 .hero__lead { font-size: 19px; margin-bottom: 36px; }
 .hero__kicker {
@@ -556,6 +559,14 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 40px 0; }
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3E%3Cpath d='M6.2 11.8 2.6 8.2l1.1-1.1 2.5 2.4 6-6 1.1 1.2z'/%3E%3C/svg%3E")
     center / 15px 15px no-repeat;
 }
+/* Long ordered lists read better split across two columns, as production does.
+   column-count keeps it one list in the markup — no hand-split to maintain. */
+.two-col { column-count: 2; column-gap: 60px; }
+.two-col li { break-inside: avoid; }
+
+.sub-list { margin: 10px 0 0; padding-left: 1.2em; list-style: disc; }
+.sub-list li { margin-bottom: 4px; }
+
 .checklist--inline {
   display: flex;
   flex-wrap: wrap;
@@ -641,6 +652,15 @@ th { background: var(--grey-100); font-weight: 400; text-transform: capitalize; 
 /* 8.10 Offset image frame (corporate page) */
 .media-fill img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: 566 / 652; }
 
+/* Crop an image to a given ratio rather than letting its natural proportions
+   set the height. Pass the ratio inline: style="--ratio: 100 / 79". */
+.media-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  aspect-ratio: var(--ratio, 3 / 2);
+}
+
 /* Square frame holding a portrait crop with decorative stepped notches. */
 .image-notched { position: relative; aspect-ratio: 1 / 1; }
 .image-notched img {
@@ -653,6 +673,11 @@ th { background: var(--grey-100); font-weight: 400; text-transform: capitalize; 
   position: absolute;
   background: var(--white);
 }
+
+/* 8.10b Fact columns — four short labelled notes under a section */
+.facts { margin-top: 40px; text-align: center; }
+.facts h3 { margin: 0 0 8px; font-size: 17px; font-family: var(--font-body); font-weight: 600; text-transform: none; }
+.facts p { font-size: 16px; }
 
 /* 8.11 Contact split (dark / light panels) */
 .contact-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -931,6 +956,7 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--purp
     --section-y: 60px;
   }
   .grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
   .site-footer__social { padding: 0; }
   .accordion__trigger { font-size: 22px; }
@@ -962,6 +988,7 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--purp
   .checklist--inline li { font-size: 20px; }
 
   .panel { padding: 26px 22px 30px; }
+  .two-col { column-count: 1; }
   .receipt { padding: 54px var(--gutter) 60px; }
   .receipt__check { width: 56px; height: 56px; }
   .timeline__item { padding-left: 0; padding-bottom: 40px; }

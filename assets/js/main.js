@@ -64,9 +64,6 @@
 
       document.getElementById("payment-ref-value").textContent = value;
       refBox.hidden = false;
-
-      var field = document.getElementById("payment-reference-field");
-      if (field) field.value = keys[i] + "=" + value;
       break;
     }
   }

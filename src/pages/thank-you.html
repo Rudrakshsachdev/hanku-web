@@ -2,7 +2,7 @@
 out: thank-you/index.html
 path: /thank-you/
 title: Thank You – Hanku
-description: Thank you for enrolling with Hanku. Confirm the Google account you will use for Google Classroom.
+description: Thank you for enrolling with Hanku. Here is what happens next.
 nav:
 -->
 
@@ -14,7 +14,7 @@ nav:
     </span>
     <p class="receipt__eyebrow">Payment received</p>
     <h1>Thank you for enrolling with Hanku</h1>
-    <p class="receipt__lead">One quick step and we&#8217;ll get you into your classroom.</p>
+    <p class="receipt__lead">You&#8217;re all set. Here&#8217;s what happens next.</p>
     <p class="receipt__ref" id="payment-ref" hidden>Reference <code id="payment-ref-value"></code></p>
   </div>
 </section>
@@ -25,60 +25,20 @@ nav:
 
       <li class="timeline__item">
         <span class="timeline__num" aria-hidden="true">1</span>
-        <h2>Confirm your Google account</h2>
-        <p>Your course runs on Google Classroom, so we need the Google account you&#8217;ll be using. Tell us below and we&#8217;ll send your invitation there.</p>
-
-        <div class="action-card">
-          <form class="form" action="{{classroom_form_action}}" method="post">
-            <input type="hidden" name="subject" value="Hanku — Google Classroom account">
-            <input type="hidden" name="payment_reference" id="payment-reference-field" value="">
-{{include: partials/form-hidden.html}}
-
-            <div class="form-grid">
-              <label class="form-field form-field--full">
-                <span class="field-label">Google account email <abbr title="required">*</abbr></span>
-                <input type="email" name="email" required autocomplete="email"
-                       placeholder="you@gmail.com">
-                <span class="field-hint">This is where your Classroom invitation will go.</span>
-              </label>
-
-              <label class="form-field">
-                <span class="field-label">Your name <abbr title="required">*</abbr></span>
-                <input type="text" name="name" required autocomplete="name">
-              </label>
-
-              <label class="form-field">
-                <span class="field-label">Which course?</span>
-                <select name="course">
-                  <option value="">Select your course</option>
-                  <option>Intro to AI</option>
-                  <option>Foundations for AI</option>
-                  <option>Applied Machine Learning</option>
-                </select>
-              </label>
-            </div>
-
-            <button class="btn btn--block" type="submit" style="margin-top: 22px;">Confirm my Google account</button>
-          </form>
-        </div>
+        <h2>We enroll you within 24 hours</h2>
+        <p>We&#8217;ll send a Google Classroom invitation to the Google account you gave at checkout. Accept it, review your syllabus, and you&#8217;re ready for the first session.</p>
+        <p><a class="btn" href="https://classroom.google.com/">Open Google Classroom</a></p>
 
         <div class="callout">
-          <h3>Don&#8217;t have a Google account?</h3>
-          <p>You don&#8217;t need a Gmail address &#8212; you can create a Google account using the email address you already have. It takes about two minutes.</p>
+          <h3>Is that address a Google account?</h3>
+          <p>Classroom needs one. You don&#8217;t need a Gmail address &#8212; you can create a Google account using the email address you already have, in about two minutes.</p>
           <p><a href="https://support.google.com/accounts/answer/27441">Create a Google account with your existing email &#8250;</a></p>
-          <p>Once it&#8217;s set up, come back and enter that address above.</p>
+          <p>If you&#8217;d rather use a different address than the one you entered at checkout, just email us and we&#8217;ll update it.</p>
         </div>
       </li>
 
       <li class="timeline__item">
         <span class="timeline__num" aria-hidden="true">2</span>
-        <h2>We enroll you within 24 hours</h2>
-        <p>You&#8217;ll get a Google Classroom invitation at the address you gave us. Accept it, review your syllabus, and you&#8217;re ready for the first session.</p>
-        <p><a class="btn" href="https://classroom.google.com/">Open Google Classroom</a></p>
-      </li>
-
-      <li class="timeline__item">
-        <span class="timeline__num" aria-hidden="true">3</span>
         <h2>Questions before you start?</h2>
         <p>Email <a href="mailto:info@hanku.com">info@hanku.com</a> or call <a href="tel:+14843542985">484-354-2985</a> and we&#8217;ll help you get set up.</p>
       </li>

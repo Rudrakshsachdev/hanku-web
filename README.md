@@ -18,7 +18,7 @@ none of the runtime — plain files nginx can serve directly.
 ├── enroll-now/index.html
 ├── intro-to-ai/index.html
 ├── foundations-for-ai/index.html
-├── in-depth-ai/index.html
+├── applied-machine-learning/index.html
 ├── agents-camp/index.html
 ├── terms/index.html
 ├── privacy/index.html

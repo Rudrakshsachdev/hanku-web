@@ -7,9 +7,9 @@
       </button>
     </h3>
     <div class="accordion__panel" id="foundations-for-ai-course-description">
-        <p>This comprehensive online program hosted on Canvas introduces students to the technical foundations that power<br> modern artificial intelligence systems. The curriculum blends core computer science principles with practical<br> programming and infrastructure knowledge, guiding learners from binary fundamentals to real-world AI environments.</p>
-        <p>Students explore how software, networks, data, and cloud systems work together to support intelligent applications.<br> Through hands-on activities and guided exercises, learners develop proficiency in Python, algorithms, data<br> structures, and system design concepts essential for understanding today’s AI landscape.</p>
-        <p>The course emphasizes practical understanding rather than abstract theory. Participants build the technical literacy<br> needed to navigate AI workflows, collaborate with engineers, and understand how large-scale AI systems are<br> designed and deployed.</p>
+        <p>Foundations for AI is an intensive, ground-up computer science education for people who want to build AI systems rather than just use them. It begins with binary representation and computer architecture and ends with containerized applications running across multiple nodes in the cloud. Covering the full stack of knowledge that modern AI infrastructure is built on in its entirety.</p>
+        <p>The course moves through six connected modules. You start with computing fundamentals and the Python language, then learn the data structures and algorithms that underpin efficient software. From there you move into the Linux command line and the tooling professional engineers work in daily. The networking and web applications module takes you from how an HTTP request travels across the internet to deploying a secure, database-backed web app of your own. Advanced Python introduces the mathematical and numerical computing foundations like calculus, NumPy, and Matplotlib, that machine learning depends on. The final unit goes deep into systems and cloud: processors and GPUs, the kernel, concurrency, memory management, virtualization, Docker, and AWS deployment.</p>
+        <p>Two capstone projects anchor the work. You will build and deploy a full web application, and complete a second project applying Python’s numerical stack to a substantial problem. Throughout, the emphasis is on doing the work rather than watching trying to memorize concepts. You’ll write code, break things, read error messages, fix problems and develop real projects perfect for your portfolio of work.</p>
     </div>
   </div>
   <div class="accordion__item">
@@ -22,12 +22,14 @@
     <div class="accordion__panel" id="foundations-for-ai-course-objectives">
         <p><strong>By the end of this course, students will be able to:</strong></p>
         <ol>
-          <li>Explain foundational computer science concepts including binary systems, computation, and software<br> architecture</li>
-          <li>Apply core programming principles using Python to solve structured problems</li>
-          <li>Describe networking fundamentals and how distributed systems support cloud-based platforms</li>
-          <li>Utilize version control, development tools, and programming best practices in technical projects</li>
-          <li>Evaluate how cloud computing and infrastructure enable scalable AI applications</li>
-          <li>Connect foundational CS concepts to real-world systems and modern software development practices</li>
+          <li><strong>Develop programming fluency in Python</strong> from basic syntax and control flow through object-oriented design, decorators, and testing practices used in production codebases.</li>
+          <li><strong>Build a working mental model of how computers actually operate</strong>: binary representation, processor architecture, memory hierarchy, the kernel, and how a line of code becomes instructions a CPU executes.</li>
+          <li><strong>Gain command-line and systems administration competence in Linux</strong>including filesystems, permissions, package management, remote access, logging, and version control with Git</li>
+          <li><strong>Understand and implement core data structures and algorithms,</strong>with the ability to reason about tradeoffs in efficiency and choose appropriate approaches for a given problem.</li>
+          <li><strong>Learn how the internet and web applications work end to end,</strong> from DNS and HTTP through frontend JavaScript, server deployment, databases, REST APIs, and TLS certificate management.</li>
+          <li><strong>Acquire the mathematical and numerical computing foundation for machine learning,</strong>covering the calculus needed for advanced Python work and practical fluency in NumPy and Matplotlib.</li>
+          <li><strong>Master modern deployment infrastructure,</strong>including concurrency, virtualization, containerization with Docker, cloud computing models, AWS services, access management, load balancing, and monitoring.</li>
+          <li><strong>Establish professional engineering habits testing with pytest, linting, dependency management with uv, and version control workflows that transfer directly to team environments.</strong></li>
         </ol>
     </div>
   </div>
@@ -39,13 +41,51 @@
       </button>
     </h3>
     <div class="accordion__panel" id="foundations-for-ai-course-outcomes">
-        <p><strong>Upon successful completion of this course, students will:</strong></p>
+        <p><strong>Upon successful completion of this course, students will be able to:</strong></p>
+        <p>Computing Fundamentals</p>
         <ul>
-          <li>Demonstrate a working understanding of computer science fundamentals that underpin AI technologies</li>
-          <li>Write structured Python programs using functions, data structures, and modular design</li>
-          <li>Navigate technical discussions around infrastructure, deployment, and system architecture with confidence</li>
-          <li>Build small-scale technical projects that integrate programming, data handling, and system concepts</li>
-          <li>Develop the technical foundation needed to progress into machine learning, data science, or advanced AI study</li>
+          <li>Explain how data is represented in binary and how computer architecture executes program instructions</li>
+          <li>Apply logical reasoning and control flow constructs to solve computational problems</li>
+          <li>Write Python programs using variables, operators, functions, data structures, and file I/O</li>
+        </ul>
+        <p>Software Engineering</p>
+        <ul>
+          <li>Design and implement object-oriented Python programs using classes, inheritance, and decorators</li>
+          <li>Select and implement appropriate data structures and sorting or searching algorithms for a given problem, and justify the choice on efficiency grounds</li>
+          <li>Write test suites with pytest and enforce code quality standards using pylint and black</li>
+          <li>Manage projects and collaborate using Git version control and uv for dependency management</li>
+        </ul>
+        <p>Linux and Systems Administration</p>
+        <ul>
+          <li>Navigate and manipulate a Linux filesystem from the command line</li>
+          <li>Configure users, groups, and file permissions to control system access</li>
+          <li>Install and manage software packages, configure networking, and administer remote systems</li>
+          <li>Interpret system logs to diagnose operational problems</li>
+        </ul>
+        <p>Networking and Web Development</p>
+        <ul>
+          <li>Describe how a request travels from browser to server and back, including DNS, HTTP, and internet architecture</li>
+          <li>Build frontend interfaces using JavaScript and distinguish client-side from server-side responsibilities</li>
+          <li>Deploy a web server, integrate a database, and expose functionality through REST APIs</li>
+          <li>Configure SSL certificates with Let’s Encrypt and explain browser isolation as a security boundary</li>
+          <li>Capstone: Design, build, and deploy a complete, secured web application</li>
+        </ul>
+        <p>Numerical Computing</p>
+        <ul>
+          <li>Apply calculus concepts as they arise in numerical and scientific Python programming</li>
+          <li>Perform array-based computation with NumPy and produce visualizations with Matplotlib</li>
+          <li>Capstone: Complete a substantial project applying Python’s numerical and scientific stack</li>
+        </ul>
+        <p>Systems and Cloud Infrastructure</p>
+        <ul>
+          <li>Explain processor and GPU design and the role of the kernel in managing hardware resources</li>
+          <li>Analyze processes, threads, concurrency, mutual exclusion, scheduling, memory management, and inter-process communication</li>
+          <li>Describe filesystem structure and use tools such as fsck to diagnose filesystem integrity</li>
+          <li>Explain the role of C in systems programming and convert performance-critical Python to C</li>
+          <li>Differentiate virtualization from containerization, and build, run, and containerize applications with Docker</li>
+          <li>Deploy applications to AWS using appropriate cloud service models, with secure networking and access management configured</li>
+          <li>Implement multi-node deployments using parallelization, queues, and load balancing, with monitoring and security in place</li>
+          <li>Describe modern computer hardware and the considerations involved in assembling a system</li>
         </ul>
     </div>
   </div>

@@ -20,6 +20,13 @@ site:
   retire_domains:
     - hanku.compgeom.com
 
+social:
+  # Used in the top bar and the footer. The email link is the same info@ address
+  # as the contact details above.
+  facebook: https://www.facebook.com/p/Hanku-AI-Solutions-61582131953060/
+  instagram: https://www.instagram.com/hanku.ai
+  linkedin: https://www.linkedin.com/company/hanku.com
+
 server:
   # How Ansible reaches the box. Deliberately an address, not site.domain:
   # deployment then keeps working while the site's DNS is being moved, and a
@@ -89,10 +96,6 @@ forms:
   from_name: Hanku Website
   success_path: /message-received/
 
-  # The Google Classroom form on /thank-you/ is deliberately separate: it is
-  # destined for an internal Python service. Point this at it when it exists.
-  classroom_action: https://api.web3forms.com/submit
-
 payments:
   # Every course button links to /pay/<key> on our own site. nginx reads the
   # visitor's country and redirects: India to Razorpay, everyone else to Stripe.
@@ -124,9 +127,7 @@ payments:
       default: https://buy.stripe.com/cNi14nfRn3ATcwX1tA3gk0D
       india: https://axisbpayments.razorpay.com/pl_Tav6UQ6klUBt1X/view?course_id=foundations-for-ai
 
-      # The site calls this course "Applied Machine Learning"; its URL is still
-      # /in-depth-ai/, and both payment dashboards list it under the new name.
-    - key: in-depth-ai
+    - key: applied-machine-learning
       name: Applied Machine Learning
       default: https://buy.stripe.com/3cI00j5cJefx54vfkq3gk0G
       india: https://axisbpayments.razorpay.com/pl_Tav509LrticPKH/view?course_id=applied-machine-learning
