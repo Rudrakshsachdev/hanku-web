@@ -92,6 +92,21 @@ def expand_includes(markup):
     return INCLUDE.sub(swap, markup)
 
 
+LAYOUTS = {}
+
+
+def layout_for(name):
+    """Read a layout, expanding any {{include: ...}} it carries.
+
+    v1's layout takes its masthead through {{header}}/{{footer}}; the v2 layout
+    pulls its own partials in with {{include: ...}}. Expanding here means both
+    styles work and neither layout has to know about the other.
+    """
+    if name not in LAYOUTS:
+        LAYOUTS[name] = expand_includes(read(SRC / name))
+    return LAYOUTS[name]
+
+
 def apply_nav(markup, active):
     for key in NAV_KEYS:
         marker = ' aria-current="page"' if key == active else ""
@@ -99,12 +114,45 @@ def apply_nav(markup, active):
     return markup
 
 
+# Only the v2 homepage has been ported so far, but the v2 masthead already
+# links to every section. Rather than ship dead links, any /v2/ target that has
+# not been built yet falls back to its v1 equivalent at write time. As each page
+# is ported the link re-points itself, and nobody has to maintain a list.
+# The path is captured apart from any #fragment or ?query so a link such as
+# /v2/enroll-now/#course-selection is still recognised and rewritten.
+V2_LINK = re.compile(r'href="(/v2/[^"?#]*)([^"]*)"')
+
+
+def write_pages(built):
+    paths = {meta.get("path", "/") for meta, _ in built}
+    missing = set()
+
+    def resolve(match):
+        target = match.group(1)
+        if target in paths:
+            return match.group(0)
+        missing.add(target)
+        return 'href="%s%s"' % (target[len("/v2"):], match.group(2))
+
+    for meta, html in built:
+        out = ROOT / meta["out"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(V2_LINK.sub(resolve, html), encoding="utf-8")
+        print("built", meta["out"])
+
+    if missing:
+        print(
+            "note: %d v2 route(s) not ported yet, linking to v1 instead:\n  %s"
+            % (len(missing), "\n  ".join(sorted(missing)))
+        )
+
+
 def main():
-    layout = read(SRC / "layout.html")
     header = read(SRC / "partials" / "header.html")
     footer = read(SRC / "partials" / "footer.html")
 
-    pages = sorted((SRC / "pages").glob("*.html"))
+    # rglob, not glob: v2 pages live in src/pages/v2/.
+    pages = sorted((SRC / "pages").rglob("*.html"))
     if not pages:
         sys.exit("no pages found in src/pages/")
 
@@ -115,7 +163,13 @@ def main():
 
     css_v = asset_version("assets/css/main.css")
     js_v = asset_version("assets/js/main.js")
-    print(f"assets: css {css_v}  js {js_v}")
+    # v2 ships its own stylesheet and script. They need their own hashes: reusing
+    # main.css's would leave a v2-only edit stuck behind `immutable, max-age=1y`.
+    v2_css_v = asset_version("assets/css/v2.css")
+    v2_js_v = asset_version("assets/js/v2-nav.js")
+    print(f"assets: css {css_v}  js {js_v}  v2css {v2_css_v}  v2js {v2_js_v}")
+
+    built = []
 
     for page in pages:
         meta, body = parse(read(page))
@@ -139,7 +193,7 @@ def main():
         elif "{{enroll_url}}" in body:
             sys.exit(f"{page.name}: uses {{{{enroll_url}}}} but has no `enroll:` key")
 
-        html = layout
+        html = layout_for(meta.get("layout", "layout.html"))
         for key, value in (
             ("title", meta.get("title", "Hanku")),
             ("description", meta.get("description", "")),
@@ -147,6 +201,8 @@ def main():
             ("site_url", SITE_URL),
             ("css_version", css_v),
             ("js_version", js_v),
+            ("v2_css_version", v2_css_v),
+            ("v2_js_version", v2_js_v),
             ("header", apply_nav(header, active)),
             ("footer", apply_nav(footer, active)),
             ("content", body.rstrip() + "\n"),
@@ -158,10 +214,14 @@ def main():
         ):
             html = html.replace("{{%s}}" % key, value)
 
-        out = ROOT / meta["out"]
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(html, encoding="utf-8")
-        print("built", meta["out"])
+        # The v2 layout pulls its header and footer in by include, so the nav
+        # markers live in the assembled document rather than in the partials
+        # substituted above. Applying here covers both layouts.
+        html = apply_nav(html, active)
+
+        built.append((meta, html))
+
+    write_pages(built)
 
 
 

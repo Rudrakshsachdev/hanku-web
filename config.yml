@@ -9,16 +9,16 @@
 # ============================================================================
 
 site:
-  domain: dev.hanku.com
+  domain: hanku.com
   # Origin used for canonical / og:url tags and form redirects.
-  url: https://dev.hanku.com
+  url: https://hanku.com
+  # Other names that resolve to this server. They go on the certificate and
+  # 301 to the canonical url, so existing links and bookmarks keep working.
+  # Leave empty if no other name points here.
+  aliases:
+    - www.hanku.com
   # Where nginx serves the built files from.
   web_root: /var/www/html
-  # vhosts for domains this server used to answer for. Their nginx config is
-  # removed on the next deploy so they stop being served. Certificates are left
-  # in place — harmless, and they simply expire.
-  retire_domains:
-    - hanku.compgeom.com
 
 social:
   # Used in the top bar and the footer. The email link is the same info@ address
@@ -47,6 +47,12 @@ tls:
   # options-ssl-nginx.conf and ssl-dhparams.pem sit directly under it. Change
   # only if certbot is configured with a non-standard --config-dir.
   config_dir: /etc/letsencrypt
+  # The deploy refuses to call certbot unless the domain's DNS points at this
+  # server, because a challenge answered by some other host fails and still
+  # burns one of the week's five attempts. Set true only when the name is
+  # deliberately fronted by a proxy that forwards /.well-known/acme-challenge/
+  # through to this origin.
+  skip_dns_check: false
 
 security:
   fail2ban:

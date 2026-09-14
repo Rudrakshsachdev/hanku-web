@@ -7,13 +7,6 @@
     name: nginx
     state: present
 
-- name: Remove the distribution default site
-  # It claims the default server on :80 and would shadow ours.
-  ansible.builtin.file:
-    path: /etc/nginx/sites-enabled/default
-    state: absent
-  notify: Reload nginx
-
 - name: Ensure the web root exists
   ansible.builtin.file:
     path: "{{ site.web_root }}"

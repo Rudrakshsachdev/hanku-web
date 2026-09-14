@@ -9,7 +9,7 @@
 server {
     listen 80;
     listen [::]:80;
-    server_name {{ site.domain }};
+    server_name {{ ([site.domain] + (site.aliases | default([]))) | join(' ') }};
 
     # Left on plain HTTP so certificate renewal can answer the challenge.
     location ^~ /.well-known/acme-challenge/ {
@@ -32,6 +32,26 @@ server {
 }
 
 {% if tls_ready | default(false) %}
+{% if site.aliases | default([]) %}
+# --- Alias redirect ----------------------------------------------------------
+# www and friends are on the same certificate, so they terminate TLS here and
+# then send the visitor to the canonical host. Redirecting on :80 alone is not
+# enough: a browser going straight to https://www/ would otherwise be handed
+# the apex vhost's certificate and refuse the connection.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ site.aliases | join(' ') }};
+
+    ssl_certificate     {{ tls.config_dir }}/live/{{ site.domain }}/fullchain.pem;
+    ssl_certificate_key {{ tls.config_dir }}/live/{{ site.domain }}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    return 301 {{ site.url }}$request_uri;
+}
+
+{% endif %}
 # --- HTTPS -------------------------------------------------------------------
 server {
     listen 443 ssl;

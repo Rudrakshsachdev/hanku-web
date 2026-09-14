@@ -25,39 +25,60 @@
     path: "{{ tls.config_dir }}/live/{{ site.domain }}/fullchain.pem"
   register: certbot_cert
 
-- name: Obtain a certificate
-  when: not certbot_cert.stat.exists
+- name: Obtain or extend the certificate
+  vars:
+    certbot_names: "{{ [site.domain] + (site.aliases | default([])) }}"
   block:
-    - name: Check the domain resolves to this host
-      # Without this certbot fails opaquely, and repeated failures count
-      # against Let's Encrypt's rate limit.
-      ansible.builtin.command: "getent hosts {{ site.domain }}"
+    - name: Find the addresses this host answers on
+      ansible.builtin.command: hostname --all-ip-addresses
+      check_mode: false
+      register: certbot_local_ips
+      changed_when: false
+
+    - name: Find where each name currently points
+      ansible.builtin.command: "getent ahostsv4 {{ item }}"
+      loop: "{{ certbot_names }}"
+      check_mode: false
       register: certbot_dns
       changed_when: false
       failed_when: false
 
-    - name: Fail clearly when DNS is not ready
+    - name: Fail clearly when DNS does not point at this server
+      # Resolving is not enough. Let's Encrypt fetches the challenge over HTTP
+      # from whatever address each name resolves to; if that is a different
+      # server, validation fails and the attempt still counts against the rate
+      # limit of 5 certificates per domain per week. Every name on the request
+      # must pass — one bad alias fails the whole certificate.
+      when: not (tls.skip_dns_check | default(false))
       ansible.builtin.assert:
-        that: certbot_dns.rc == 0
+        that:
+          - item.rc == 0
+          - item.stdout.split() | select('in', certbot_local_ips.stdout.split()) | list | length > 0
         fail_msg: >-
-          {{ site.domain }} does not resolve. Point an A record at this server
-          before requesting a certificate.
+          {{ item.item }} resolves to
+          {{ (item.stdout.split() | select('match', '^[0-9.]+$') | list | unique | join(', ')) or 'nothing' }}
+          but this server answers on {{ certbot_local_ips.stdout.strip() }}.
+          Point the DNS record here, or drop the name from site.aliases, before
+          requesting a certificate.
         quiet: true
+      loop: "{{ certbot_dns.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Request it
+      # --cert-name pins the lineage to the apex so adding an alias extends the
+      # existing certificate instead of starting a second one; --expand permits
+      # that growth; --keep-until-expiring makes an unchanged run a no-op.
       ansible.builtin.command:
-        argv:
-          - certbot
-          - certonly
-          - --webroot
-          - --webroot-path={{ site.web_root }}
-          - --config-dir={{ tls.config_dir }}
-          - --domain={{ site.domain }}
-          - --email={{ tls.email }}
-          - --agree-tos
-          - --non-interactive
-          - --keep-until-expiring
-          - "{{ '--staging' if tls.staging | default(false) else '--no-eff-email' }}"
+        argv: >-
+          {{ ['certbot', 'certonly', '--webroot',
+              '--webroot-path=' ~ site.web_root,
+              '--config-dir=' ~ tls.config_dir,
+              '--cert-name=' ~ site.domain]
+             + (certbot_names | map('regex_replace', '^', '--domain=') | list)
+             + ['--email=' ~ tls.email, '--agree-tos', '--non-interactive',
+                '--keep-until-expiring', '--expand',
+                '--staging' if tls.staging | default(false) else '--no-eff-email'] }}
       register: certbot_run
       changed_when: "'Successfully received certificate' in certbot_run.stdout"
 

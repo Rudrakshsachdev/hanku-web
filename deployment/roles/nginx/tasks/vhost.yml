@@ -30,35 +30,27 @@
   # written, so there is nothing to link to / operate on yet.
   when: not ansible_check_mode
 
-- name: Find other enabled vhosts claiming this domain
-  # deploy.sh named the vhost 'hanku'; this playbook names it after the domain.
-  # Both would sit in sites-enabled at once, and nginx silently ignores the
-  # later one — so the deploy would appear to succeed while the old config kept
-  # serving. Only vhosts declaring OUR server_name are touched; anything else
-  # on the box is left alone.
-  ansible.builtin.shell:
-    cmd: >-
-      grep -rl 'server_name[[:space:]].*{{ site.domain }}' /etc/nginx/sites-enabled/ 2>/dev/null
-      | grep -v '/{{ site.domain }}$' || true
-  register: nginx_conflicts
-  changed_when: false
+- name: Find any other enabled vhost
+  # This machine serves exactly one site, so anything else in sites-enabled is
+  # leftover: a retired domain, the distribution default, or a vhost an earlier
+  # deploy named differently. Each would keep answering for its own server_name,
+  # and whichever sorts first also becomes the default server for requests with
+  # an unrecognised Host header. Sweeping by "not ours" needs no list to keep up
+  # to date, and cannot miss a name nobody remembered to write down.
+  ansible.builtin.find:
+    paths: /etc/nginx/sites-enabled
+    file_type: any
+    excludes: "{{ site.domain }}"
+  register: nginx_stale
   check_mode: false
 
-- name: Disable them
+- name: Disable it
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ item.path }}"
     state: absent
-  loop: "{{ nginx_conflicts.stdout_lines }}"
-  notify: Reload nginx
-
-- name: Retire vhosts for domains this server no longer serves
-  # Listed in site.retire_domains. Without this, an old vhost keeps answering
-  # for its domain, and whichever sorts first also becomes the default server
-  # for unmatched requests.
-  ansible.builtin.file:
-    path: "/etc/nginx/sites-enabled/{{ item }}"
-    state: absent
-  loop: "{{ site.retire_domains | default([]) }}"
+  loop: "{{ nginx_stale.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
   notify: Reload nginx
 
 - name: Validate the whole configuration

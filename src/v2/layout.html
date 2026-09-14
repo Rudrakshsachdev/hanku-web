@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{site_url}}{{path}}">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hanku">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{site_url}}{{path}}">
+  <meta property="og:image" content="{{site_url}}/assets/img/hanku_with_name_vertical.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- v2 is an experiment surface: keep it out of the index. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  <link rel="shortcut icon" href="/assets/img/Hanku-cropped-tight-70x90-1.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/Hanku-cropped-favicon-90x113-1.png">
+
+  <link rel="preload" href="/assets/fonts/Garet-Book.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/IBMPlexMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+
+  <!-- v2.css only. main.css is deliberately not loaded: it is unscoped, so any
+       property it sets that v2.css does not restate leaks into this design. -->
+  <link rel="stylesheet" href="/assets/css/v2.css?v={{v2_css_version}}">
+</head>
+<body class="v2">
+{{include: v2/partials/header.html}}
+<main id="main">
+{{content}}
+</main>
+{{include: v2/partials/footer.html}}
+<script src="/assets/js/v2-nav.js?v={{v2_js_version}}" defer></script>
+</body>
+</html>

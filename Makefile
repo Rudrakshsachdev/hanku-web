@@ -27,7 +27,7 @@ VENV_STAMP := $(VENV)/.installed
 ARGS      ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help build preview clean deploy check ping site config tls lint verify install-deps doctor
+.PHONY: help build preview clean distclean deploy check ping site config tls lint verify install-deps doctor
 
 ## ---------------------------------------------------------------- local ----
 
@@ -44,9 +44,27 @@ preview: build  ## Build, then serve locally on $(PORT)
 	@echo "→ http://localhost:$(PORT)"
 	@python3 -m http.server $(PORT)
 
-clean:  ## Remove build scratch files
+clean:  ## Remove scratch files. Generated HTML is kept, so rsync stays safe
 	@rm -rf tmp/local tmp/shots2 tmp/cmp tmp/mobile
-	@echo "cleaned"
+	@find . -path ./.git -prune -o -path ./$(VENV) -prune -o \
+	    \( -name '__pycache__' -o -name '*.pyc' -o -name '.DS_Store' \) -print 2>/dev/null \
+	    | xargs rm -rf 2>/dev/null || true
+	@echo "cleaned scratch — generated HTML kept, so rsync/deploy stays safe"
+	@echo "  files at tmp/ root (your zip) are left alone"
+	@echo "  deeper: make distclean   removes $(VENV) (~470M) and the generated HTML"
+
+# Deliberately separate from `clean`: this removes the published HTML, so an
+# rsync run straight afterwards would mirror an empty site to the web root.
+distclean: clean  ## Also remove the venv and generated HTML (run make build after)
+	@rm -rf $(VENV)
+	@for out in $$(grep -h '^out:' src/pages/*.html src/pages/v2/*.html | sed 's/^out: *//'); do \
+	    case "$$out" in \
+	        */*) rm -rf "$${out%%/*}" ;; \
+	        *)   rm -f  "$$out" ;; \
+	    esac; \
+	done
+	@echo "removed the venv and all generated HTML"
+	@echo "  run 'make build' before any rsync; 'make deploy' rebuilds both"
 
 lint: $(VENV_STAMP)  ## Check the playbook and config parse
 	@python3 -c "import yaml; yaml.safe_load(open('config.yml'))" && echo "  config.yml    ok"

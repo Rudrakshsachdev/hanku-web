@@ -4,3 +4,26 @@ package.json
 package-lock.json
 .DS_Store
 deployment/.venv/
+
+# Build output. `build.py` regenerates these from src/ on every deploy (the
+# website role runs it before rsync), so the committed copies were redundant —
+# and a second editable copy of every page invites edits that the next build
+# silently reverts. Listed by name rather than by glob: assets/ at the root is
+# source, not output.
+/404.html
+/about-us/
+/agents-camp/
+/applied-machine-learning/
+/corporate-ai-training/
+/enroll-now/
+/foundations-for-ai/
+/hiring-partners/
+/index.html
+/intro-to-ai/
+/job-seekers/
+/message-received/
+/no-seats-available/
+/privacy/
+/terms/
+/thank-you/
+/v2/
