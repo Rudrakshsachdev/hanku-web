@@ -62,16 +62,21 @@ for a in /assets/css/main.css /assets/css/v2.css /assets/js/main.js /assets/js/v
 done
 
 head "v2 isolation"
+# Fetch each page once, then test the body via herestrings. A herestring is a
+# file, not a pipe, so an early `grep -q` exit cannot SIGPIPE the producer the
+# way `curl | grep -q` does under `pipefail` — that race turned a found tag into
+# a spurious "missing" on machines whose pipe buffer is smaller than the page.
+v2_body=$(curl -s --max-time 20 "$URL/v2/") || bad "could not fetch /v2/"
+home_body=$(curl -s --max-time 20 "$URL/")  || bad "could not fetch /"
+
 # v2 must not pull in v1's stylesheet: main.css is unscoped and overrides the
 # design wherever v2.css does not restate a property.
-if curl -s --max-time 20 "$URL/v2/" | grep -oE '<link[^>]*rel="stylesheet"[^>]*>' | grep -q 'main\.css'; then
-    bad "/v2/ loads main.css (v1 styles will bleed in)"
-else
-    ok "/v2/ loads only v2.css"
-fi
-curl -s --max-time 20 "$URL/v2/" | grep -qi 'name="robots" content="noindex' \
+grep -oE '<link[^>]*rel="stylesheet"[^>]*>' <<<"$v2_body" | grep -q 'main\.css' \
+    && bad "/v2/ loads main.css (v1 styles will bleed in)" \
+    || ok "/v2/ loads only v2.css"
+grep -qi 'name="robots" content="noindex' <<<"$v2_body" \
     && ok "/v2/ is noindex" || bad "/v2/ is missing its noindex tag"
-curl -s --max-time 20 "$URL/" | grep -qi 'name="robots" content="noindex' \
+grep -qi 'name="robots" content="noindex' <<<"$home_body" \
     && bad "/ is noindex — the live site would drop out of search" || ok "/ is indexable"
 
 head "No v2 page links back to v1"
