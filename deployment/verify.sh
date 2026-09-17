@@ -24,6 +24,13 @@ COURSES=$(python3 -c "
 import yaml
 for c in yaml.safe_load(open('config.yml'))['payments']['courses']: print(c['key'])")
 
+# from<space>to for every retired URL. Same source the vhost renders from, so
+# adding a redirect updates this automatically.
+REDIRECTS=$(python3 -c "
+import yaml
+for r in yaml.safe_load(open('config.yml'))['site'].get('redirects') or []:
+    print(r['from'], r['to'])")
+
 # path: lines from every page's front matter, v1 and v2 kept apart.
 PATHS=$(python3 -c "
 import pathlib, re
@@ -57,7 +64,8 @@ done
 
 head "Assets"
 for a in /assets/css/main.css /assets/css/v2.css /assets/js/main.js /assets/js/v2-nav.js \
-         /assets/fonts/IBMPlexMono-Regular.woff2 /assets/fonts/Garet-Book.woff2; do
+         /assets/fonts/IBMPlexMono-Regular.woff2 /assets/fonts/Garet-Book.woff2 \
+         /assets/img/hanku_with_name_vertical.png; do
     c=$(code "$URL$a"); [ "$c" = 200 ] && ok "$a" || bad "$a -> $c"
 done
 
@@ -96,6 +104,25 @@ for c in $COURSES; do
         *) ok "/pay/$c -> $loc" ;;
     esac
 done
+
+head "Redirects"
+# Each retired URL must 301 to its new home. nginx's default absolute_redirect
+# rewrites a relative target into a full URL, so accept both forms. The page the
+# redirect lands on is already checked 200 in the Pages section above.
+while read -r from to; do
+    [ -z "$from" ] && continue
+    hdr=$(curl -sI --max-time 20 "$URL$from" | tr -d '\r')
+    st=$(printf '%s\n' "$hdr" | awk 'NR==1{print $2}')
+    loc=$(printf '%s\n' "$hdr" | awk '/^[Ll]ocation:/{print $2}')
+    if [ "$st" != 301 ]; then
+        bad "$from -> $st (expected 301 to $to)"
+    else
+        case "$loc" in
+            "$to"|"$URL$to") ok "$from -> $loc" ;;
+            *) bad "$from -> $loc (expected $to)" ;;
+        esac
+    fi
+done <<<"$REDIRECTS"
 
 head "Hostnames"
 for a in $ALIASES; do
