@@ -19,6 +19,20 @@ site:
     - www.hanku.com
   # Where nginx serves the built files from.
   web_root: /var/www/html
+  # Retired URLs kept alive with a 301 so old links, bookmarks and search
+  # results don't 404. The vhost renders one exact-match location per entry
+  # (and the trailing-slash-less form too), and `make verify` probes each.
+  # Add a line here and re-run `make deploy`. See HAN-402.
+  redirects:
+    - { from: /applied-ml/,                 to: /applied-machine-learning/ }
+    - { from: /courses/applied-ml/,         to: /applied-machine-learning/ }
+    - { from: /in-depth-ai/,                to: /applied-machine-learning/ }
+    - { from: /courses/intro-to-ai/,        to: /intro-to-ai/ }
+    - { from: /courses/foundations-for-ai/, to: /foundations-for-ai/ }
+    - { from: /contact-us/,                 to: / }
+    - { from: /contact/,                    to: / }
+    - { from: /classroom/,                  to: /enroll-now/ }
+    - { from: /login/,                      to: /enroll-now/ }
 
 social:
   # Used in the top bar and the footer. The email link is the same info@ address

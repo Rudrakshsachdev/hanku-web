@@ -114,6 +114,19 @@ server {
     }
 {% endfor %}
 
+    # --- Redirects -----------------------------------------------------------
+    # Retired URLs kept alive so old links don't 404. Edit redirects: in
+    # config.yml. 301 (permanent): these pages are gone for good, unlike the
+    # geo-dependent /pay/ 302s above. Exact `=` matches win over `location /`
+    # regardless of order. The second block catches the slash-less form so both
+    # /contact and /contact/ land. See HAN-402.
+{% for r in site.redirects | default([]) %}
+    location = {{ r.from }} { return 301 {{ r.to }}; }
+{%   if r.from.endswith('/') and r.from != '/' %}
+    location = {{ r.from[:-1] }} { return 301 {{ r.to }}; }
+{%   endif %}
+{% endfor %}
+
     # --- Routing -------------------------------------------------------------
     # Pages live at /<slug>/index.html, so a trailing-slash URL maps directly.
     location / {
