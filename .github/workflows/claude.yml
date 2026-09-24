@@ -32,7 +32,7 @@ jobs:
     permissions:
       contents: write # push the implementation branch
       pull-requests: write # open the PR
-      issues: read # read the issue Claude is implementing
+      issues: write # read the issue; assign the maintainer to the PR (assignees use the issues API)
       id-token: write # OIDC for the Claude GitHub App
     steps:
       - uses: actions/checkout@v4
@@ -100,3 +100,24 @@ jobs:
             6. If the issue is unclear or you cannot safely implement it, do not
                force a change: open no PR, and instead leave a comment on the
                issue explaining what's blocking you.
+
+      # Notify the maintainer: request their review (and assign them) on the PR
+      # Claude just opened, so they know to verify + deploy. Runs in-band right
+      # after the PR is created, so it doesn't depend on a separate event firing.
+      - name: Request maintainer review on the opened PR
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          num=$(gh pr list --repo "$REPO" --state open --json number,headRefName \
+            --jq 'map(select(.headRefName | startswith("claude/"))) | sort_by(.number) | last | .number // empty')
+          if [ -z "$num" ]; then
+            echo "No claude/* PR found — Claude may have declined to open one. Nothing to notify."
+            exit 0
+          fi
+          gh pr edit "$num" --repo "$REPO" --add-reviewer julian1111111 \
+            && echo "Requested review from julian1111111 on PR #$num" \
+            || echo "::warning::could not request review on PR #$num"
+          gh pr edit "$num" --repo "$REPO" --add-assignee julian1111111 \
+            || echo "::warning::could not assign PR #$num"
