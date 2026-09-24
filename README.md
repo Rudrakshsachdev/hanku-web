@@ -120,6 +120,8 @@ make deploy     # provision + publish
 make verify     # probe the live site from outside
 ```
 
+Always run `make check` and review its output before running `make deploy`.
+
 Narrower targets for everyday work:
 
 | Command | Does |
