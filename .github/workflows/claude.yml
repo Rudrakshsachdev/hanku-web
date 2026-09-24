@@ -54,9 +54,6 @@ jobs:
           # so the action's non-human-actor guard would otherwise refuse to run.
           # Allow that one bot by name.
           allowed_bots: "hanku-web-linear-bridge"
-          # TEMPORARY (debugging): surface the full Claude output so an API-level
-          # error is visible in the run log. Remove once the pipeline is green.
-          show_full_output: true
           # bypassPermissions: run headlessly with no approval prompts, so Claude
           # can edit files, run `make build`, and push a branch / open the PR.
           # Without it the action's default mode denies every tool (no human to
