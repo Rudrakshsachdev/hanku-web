@@ -57,7 +57,12 @@ jobs:
           # TEMPORARY (debugging): surface the full Claude output so an API-level
           # error is visible in the run log. Remove once the pipeline is green.
           show_full_output: true
-          claude_args: "--max-turns 40 --model claude-opus-5-5"
+          # bypassPermissions: run headlessly with no approval prompts, so Claude
+          # can edit files, run `make build`, and push a branch / open the PR.
+          # Without it the action's default mode denies every tool (no human to
+          # approve), so nothing is committed. Safe here: trusted first-party
+          # repo, fixed prompt scoped to the issue.
+          claude_args: "--max-turns 40 --model claude-opus-5-5 --permission-mode bypassPermissions"
           prompt: |
             You are implementing a change in the `hanku-web` repository and
             opening a pull request. This repo is a static marketing site:
