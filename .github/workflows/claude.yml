@@ -47,7 +47,9 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Authenticate with a Claude subscription token (from `claude setup-token`),
+          # not a pay-as-you-go API key.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The issue is opened by our Linear→GitHub bridge's GitHub App (a bot),
           # so the action's non-human-actor guard would otherwise refuse to run.
           # Allow that one bot by name.
