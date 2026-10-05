@@ -34,6 +34,18 @@ site:
     - { from: /classroom/,                  to: /enroll-now/ }
     - { from: /login/,                      to: /enroll-now/ }
 
+  # QR / short links. Each code prints onto a flyer or poster once as
+  # hanku.com/go/<code> and never changes; to re-point the printed code at a
+  # different page you edit `to:` here and re-run `make deploy` — the QR image
+  # stays valid. 302 (not 301) so browsers re-check on every scan and a
+  # repointed code takes effect immediately instead of being cached. Scans show
+  # up in the nginx access log as `GET /go/<code>`. An unknown /go/<code> (a
+  # mis-scan, or a code you later removed) falls back to the homepage.
+  go_links:
+    - { code: enroll-qr, to: /foundations-for-ai/ }
+    # - { code: flyer, to: /intro-to-ai/ }
+    # - { code: table, to: /enroll-now/?utm_source=qr&utm_medium=table }
+
 social:
   # Used in the top bar and the footer. The email link is the same info@ address
   # as the contact details above.
