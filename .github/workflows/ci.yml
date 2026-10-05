@@ -1,0 +1,33 @@
+name: CI
+
+# The checks that need no access to prod: the site builds, and the registration
+# page's logic passes its tests. Never add `make check` / `make deploy` here —
+# they SSH into prod, and that key stays off GitHub.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # build.py imports PyYAML; nothing else is needed to run `make build`.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: pip install "PyYAML>=6.0"
+
+      # Node 20 is the oldest the tests support (spec §7.5), so test against it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - run: make build
+      - run: make test-js

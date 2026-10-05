@@ -1,0 +1,116 @@
+<!--
+out: register/index.html
+path: /register/
+title: Register – Hanku
+description: Register for a Hanku course for free with your Google account.
+nav: enroll
+-->
+
+<!-- Free registration (spec: self_learning_backend .scratch/kyc-registration/
+     design/01-registration-spec.md §3, §7). Three screens, all state in
+     memory: register.js shows one at a time, so a reload starts at sign-in. -->
+<section class="section register-page" id="register"
+         data-api-url="{{register_api_url}}"
+         data-client-id="{{register_client_id}}"
+         data-terms-version="{{register_terms_version}}">
+  <div class="container register-container">
+
+    <div class="register-screen" id="register-signin">
+      <h1 class="register-heading" tabindex="-1">Register for a Hanku course</h1>
+      <p>Registration is free. Sign in with the Google account you will use for Google Classroom.</p>
+      <p class="register-alert" id="register-signin-message" aria-live="polite"></p>
+      <div class="register-google" id="register-google-button"></div>
+    </div>
+
+    <div class="register-screen" id="register-details" hidden>
+      <h1 class="register-heading" tabindex="-1">Your details</h1>
+      <p class="register-account">
+        <span>Signed in as <strong data-slot="email"></strong></span>
+        <button type="button" class="register-link" id="register-switch">Use a different account</button>
+      </p>
+
+      <form class="action-card register-form" id="register-form" novalidate>
+        <p class="register-alert" id="register-form-message" aria-live="polite"></p>
+
+        <div class="form-grid">
+          <div class="form-field form-field--full">
+            <label class="field-label" for="register-full_name">Full name</label>
+            <input id="register-full_name" name="full_name" type="text" maxlength="500" autocomplete="name" required aria-describedby="register-full_name-error">
+            <p class="register-error" id="register-full_name-error"></p>
+          </div>
+
+          <div class="form-field form-field--full">
+            <label class="field-label" for="register-contact_number">Phone number</label>
+            <input id="register-contact_number" name="contact_number" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" required aria-describedby="register-contact_number-hint register-contact_number-error">
+            <span class="field-hint" id="register-contact_number-hint">Include your country code.</span>
+            <p class="register-error" id="register-contact_number-error"></p>
+          </div>
+
+          <div class="form-field form-field--full">
+            <label class="field-label" for="register-university_name">University</label>
+            <input id="register-university_name" name="university_name" type="text" maxlength="500" autocomplete="organization" required aria-describedby="register-university_name-error">
+            <p class="register-error" id="register-university_name-error"></p>
+          </div>
+
+          <div class="form-field form-field--full">
+            <label class="field-label" for="register-degree_program">Degree program</label>
+            <input id="register-degree_program" name="degree_program" type="text" maxlength="500" required aria-describedby="register-degree_program-error">
+            <p class="register-error" id="register-degree_program-error"></p>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="register-academic_year">Year</label>
+            <select id="register-academic_year" name="academic_year" required aria-describedby="register-academic_year-error">
+              <option value="">Choose your year</option>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+              <option value="5">Year 5</option>
+              <option value="6">Year 6</option>
+            </select>
+            <p class="register-error" id="register-academic_year-error"></p>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="register-semester">Semester</label>
+            <select id="register-semester" name="semester" required disabled aria-describedby="register-semester-error">
+              <option value="">Choose your year first</option>
+            </select>
+            <p class="register-error" id="register-semester-error"></p>
+          </div>
+
+          <div class="form-field form-field--full">
+            <label class="field-label" for="register-course_key">Course</label>
+            <select id="register-course_key" name="course_key" required aria-describedby="register-course_key-error">
+              <option value="">Choose a course</option>
+{{register_course_options}}
+            </select>
+            <p class="register-error" id="register-course_key-error"></p>
+          </div>
+
+          <div class="form-field form-field--full">
+            <label class="register-check">
+              <input id="register-terms_accepted" name="terms_accepted" type="checkbox" required aria-describedby="register-terms_accepted-error">
+              <span>I accept the <a href="/terms/" target="_blank" rel="noopener">Terms &amp; Conditions</a></span>
+            </label>
+            <p class="register-error" id="register-terms_accepted-error"></p>
+          </div>
+        </div>
+
+        <button class="btn register-submit" type="submit">Register</button>
+      </form>
+    </div>
+
+    <div class="register-screen" id="register-done" hidden>
+      <h1 class="register-heading" tabindex="-1">Check your email</h1>
+      <p>We sent a Google Classroom invitation for <strong data-slot="course"></strong> to <strong data-slot="email"></strong>. Open it and click <strong>Join</strong>. If you don&#8217;t see it, check your spam folder. If you&#8217;ve already joined this class, just open Google Classroom.</p>
+      <p><a class="btn" id="register-classroom" href="https://classroom.google.com/">Open Google Classroom</a></p>
+      <p><a href="{{site_url}}/">Back to Hanku</a></p>
+    </div>
+
+  </div>
+</section>
+
+<script type="importmap">{"imports": {"/assets/js/register-logic.js": "/assets/js/register-logic.js?v={{register_logic_js_version}}"}}</script>
+<script type="module" src="/assets/js/register.js?v={{register_js_version}}"></script>

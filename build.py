@@ -19,6 +19,7 @@ import hashlib
 import pathlib
 import re
 import sys
+from html import escape
 
 ROOT = pathlib.Path(__file__).parent
 SRC = ROOT / "src"
@@ -46,12 +47,30 @@ FORM_SUCCESS_PATH = CONFIG["forms"]["success_path"]
 # Nav items whose links get aria-current="page" on their own page.
 NAV_KEYS = ("home", "about", "hiring", "jobseekers", "corporate", "enroll")
 
-# Each course button points at /pay/<key> on our own site; nginx resolves that
-# to a provider URL based on the visitor's country. See config.yml.
-ENROLL_PATHS = {
-    course["key"]: "/pay/" + course["key"]
-    for course in CONFIG["payments"]["courses"]
-}
+COURSES = CONFIG["payments"]["courses"]
+
+# Each course button points at the free registration page with the course
+# preselected. The /pay/<key> routes stay live in nginx, just unlinked. See the
+# `registration` block in config.yml.
+ENROLL_PATHS = {course["key"]: "/register/?course=" + course["key"] for course in COURSES}
+
+REGISTRATION = CONFIG["registration"]
+for _key in ("api_url", "google_client_id", "terms_version"):
+    if not REGISTRATION.get(_key):
+        sys.exit(f"config.yml: registration.{_key} is missing")
+# Must match the backend's rule, or every registration fails with a 422.
+if not re.fullmatch(r"v[0-9]+", REGISTRATION["terms_version"]):
+    sys.exit("config.yml: registration.terms_version must look like v1, v2, ...")
+
+
+def course_options():
+    """The <option>s for the registration page's course select."""
+    return "\n".join(
+        '              <option value="%s">%s</option>'
+        % (escape(course["key"]), escape(course["name"]))
+        for course in COURSES
+    )
+
 
 def asset_version(relative_path):
     """Short content hash for cache-busting.
@@ -167,7 +186,12 @@ def main():
     # main.css's would leave a v2-only edit stuck behind `immutable, max-age=1y`.
     v2_css_v = asset_version("assets/css/v2.css")
     v2_js_v = asset_version("assets/js/v2-nav.js")
-    print(f"assets: css {css_v}  js {js_v}  v2css {v2_css_v}  v2js {v2_js_v}")
+    # The registration page's module scripts. register-logic.js is imported by
+    # register.js, so its hash reaches the browser through the page's import map.
+    register_v = asset_version("assets/js/register.js")
+    register_logic_v = asset_version("assets/js/register-logic.js")
+    print(f"assets: css {css_v}  js {js_v}  v2css {v2_css_v}  v2js {v2_js_v}"
+          f"  register {register_v}  register-logic {register_logic_v}")
 
     built = []
 
@@ -184,6 +208,15 @@ def main():
         body = body.replace("{{form_action}}", FORM_ACTION)
         body = body.replace("{{form_key}}", FORM_KEY)
         body = body.replace("{{site_url}}", SITE_URL)
+        for key, value in (
+            ("register_api_url", escape(REGISTRATION["api_url"])),
+            ("register_client_id", escape(REGISTRATION["google_client_id"])),
+            ("register_terms_version", escape(REGISTRATION["terms_version"])),
+            ("register_course_options", course_options()),
+            ("register_js_version", register_v),
+            ("register_logic_js_version", register_logic_v),
+        ):
+            body = body.replace("{{%s}}" % key, value)
 
         enroll = meta.get("enroll")
         if enroll:

@@ -1,0 +1,198 @@
+/* Free registration — pure logic. No DOM access, so `node --test` can load it.
+ *
+ * Spec: self_learning_backend .scratch/kyc-registration/design/
+ * 01-registration-spec.md. The field names, rules and messages below are the
+ * §5.1 contract, shared with the backend: change them only together.
+ * register.js does the DOM wiring.
+ */
+
+export const MESSAGES = {
+  full_name: "Enter your full name.",
+  contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
+  university_name: "Enter your university.",
+  degree_program: "Enter your degree program.",
+  academic_year_first: "First-year students are not eligible yet.",
+  academic_year: "Choose your year.",
+  semester: "Choose a semester that matches your year.",
+  course_key: "Choose a course.",
+  terms_version: "Please reload the page and try again.",
+  terms_accepted: "Accept the Terms & Conditions to continue.",
+};
+
+export const GENERIC_ERROR = "Something went wrong. Please try again.";
+export const EXPIRED_MESSAGE = "Your Google sign-in has expired. Please sign in again.";
+export const GSI_LOAD_ERROR =
+  "Google sign-in could not load. Turn off content blockers for this page, or try another browser.";
+
+// The backend's Classroom call alone can take up to 30 s (§7.3).
+export const REQUEST_TIMEOUT_MS = 45000;
+// Send the student back to sign-in when the token has less than this left (§7.2).
+export const EXPIRY_MARGIN_S = 60;
+
+// International (E.164) form: a "+", then 8–15 digits including the country code.
+const PHONE = /^\+[0-9]{8,15}$/;
+const TERMS_VERSION = /^v[0-9]+$/;
+const INTEGER = /^[0-9]+$/;
+
+/* Length in characters (code points), as the backend's Python len() counts. */
+function charLength(value) {
+  return [...value].length;
+}
+
+function isText(value) {
+  const length = charLength(value.trim());
+  return length >= 2 && length <= 500;
+}
+
+function toInteger(value) {
+  const text = String(value ?? "").trim();
+  return INTEGER.test(text) ? Number(text) : null;
+}
+
+/* Strip spaces, dashes, dots and parentheses (§5.1), so "+1 (610) 555-0123"
+ * becomes "+16105550123". The "+" and the country code are kept: they are
+ * required. */
+export function normalisePhone(value) {
+  return String(value ?? "").replace(/[\s\-.()]/g, "");
+}
+
+/* The two semesters of an academic year: 2y−1 and 2y. */
+export function semesterOptions(year) {
+  const y = toInteger(year);
+  if (y === null || y < 1 || y > 6) return [];
+  return [2 * y - 1, 2 * y];
+}
+
+/* Check the form against §5.1.
+ *
+ * `raw` holds the form's values as read from the DOM: strings, and a boolean
+ * for terms_accepted. `courseKeys` is the site's course list. Returns the
+ * errors in form order as [{field, message}], and the request body without the
+ * credential, which is only meaningful when there are no errors. */
+export function validateForm(raw, courseKeys) {
+  const errors = [];
+  const fail = (field, message) => errors.push({ field, message });
+
+  const fullName = String(raw.full_name ?? "").trim();
+  const contactNumber = normalisePhone(raw.contact_number);
+  const universityName = String(raw.university_name ?? "").trim();
+  const degreeProgram = String(raw.degree_program ?? "").trim();
+  const academicYear = toInteger(raw.academic_year);
+  const semester = toInteger(raw.semester);
+  const courseKey = String(raw.course_key ?? "");
+  const termsVersion = String(raw.terms_version ?? "");
+  const termsAccepted = raw.terms_accepted === true;
+
+  if (!isText(fullName)) fail("full_name", MESSAGES.full_name);
+  if (!PHONE.test(contactNumber)) fail("contact_number", MESSAGES.contact_number);
+  if (!isText(universityName)) fail("university_name", MESSAGES.university_name);
+  if (!isText(degreeProgram)) fail("degree_program", MESSAGES.degree_program);
+
+  if (academicYear === 1) fail("academic_year", MESSAGES.academic_year_first);
+  else if (academicYear === null || academicYear < 1 || academicYear > 6) {
+    fail("academic_year", MESSAGES.academic_year);
+  }
+
+  if (semester === null || semester < 1 || semester > 12
+      || !semesterOptions(academicYear).includes(semester)) {
+    fail("semester", MESSAGES.semester);
+  }
+
+  if (!courseKeys.includes(courseKey)) fail("course_key", MESSAGES.course_key);
+  if (!TERMS_VERSION.test(termsVersion)) fail("terms_version", MESSAGES.terms_version);
+  if (!termsAccepted) fail("terms_accepted", MESSAGES.terms_accepted);
+
+  return {
+    errors,
+    body: {
+      full_name: fullName,
+      contact_number: contactNumber,
+      university_name: universityName,
+      degree_program: degreeProgram,
+      academic_year: academicYear,
+      semester,
+      course_key: courseKey,
+      terms_version: termsVersion,
+      terms_accepted: termsAccepted,
+    },
+  };
+}
+
+/* Read a Google ID token's payload, for display only: the backend does the
+ * real verification. Handles base64url, missing padding and UTF-8 names, which
+ * a plain atob() would garble. Returns null for anything malformed. */
+export function decodeJwtPayload(token) {
+  try {
+    const segment = String(token).split(".")[1];
+    if (!segment) return null;
+    let base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+    base64 += "=".repeat((4 - (base64.length % 4)) % 4);
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return payload && typeof payload === "object" ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+/* True when the token is gone or expires within EXPIRY_MARGIN_S. `exp` is in
+ * seconds, as in the JWT; `nowMs` is Date.now(). */
+export function isExpiring(exp, nowMs) {
+  if (typeof exp !== "number") return true;
+  return exp - nowMs / 1000 < EXPIRY_MARGIN_S;
+}
+
+/* Opens Classroom with the registered account selected (§3, screen 3). */
+export function classroomUrl(email) {
+  return "https://classroom.google.com/?authuser=" + encodeURIComponent(email);
+}
+
+function errorMessage(body) {
+  const message = body?.error?.message;
+  return typeof message === "string" && message ? message : null;
+}
+
+/* Map a response to what the page does next (§5.4).
+ *
+ * `result` is one of:
+ *   { status, body }      body is the parsed JSON, or undefined if it was not JSON
+ *   { failure: "network" | "timeout" }
+ *
+ * Returns one of:
+ *   { kind: "success", email, courseName }
+ *   { kind: "field", field, message }   show under the input; fall back to "form"
+ *   { kind: "form", message }           show at the top of the form
+ *   { kind: "signin", message }         clear the token, back to screen 1
+ */
+export function responseAction(result) {
+  const generic = { kind: "form", message: GENERIC_ERROR };
+  if (!result || result.failure) return generic;
+
+  const { status, body } = result;
+  // A 401 always means the sign-in is no longer good, so it goes back to
+  // screen 1 even without a JSON body.
+  if (status === 401) {
+    return { kind: "signin", message: errorMessage(body) ?? EXPIRED_MESSAGE };
+  }
+  if (body === undefined) return generic;
+
+  if (status === 200) {
+    if (typeof body?.email === "string" && typeof body?.course_name === "string") {
+      return { kind: "success", email: body.email, courseName: body.course_name };
+    }
+    return generic;
+  }
+  if (status === 422) {
+    const message = errorMessage(body);
+    if (!message) return generic;
+    const field = body.error.field;
+    return typeof field === "string" && field
+      ? { kind: "field", field, message }
+      : { kind: "form", message };
+  }
+  if (status === 503) {
+    return { kind: "form", message: errorMessage(body) ?? GENERIC_ERROR };
+  }
+  return generic;
+}
