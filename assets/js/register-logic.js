@@ -8,7 +8,7 @@
 
 export const MESSAGES = {
   full_name: "Enter your full name.",
-  contact_number: "Enter a 10-digit mobile number.",
+  contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
   university_name: "Enter your university.",
   degree_program: "Enter your degree program.",
   academic_year_first: "First-year students are not eligible yet.",
@@ -29,7 +29,8 @@ export const REQUEST_TIMEOUT_MS = 45000;
 // Send the student back to sign-in when the token has less than this left (§7.2).
 export const EXPIRY_MARGIN_S = 60;
 
-const PHONE = /^[6-9][0-9]{9}$/;
+// International (E.164) form: a "+", then 8–15 digits including the country code.
+const PHONE = /^\+[0-9]{8,15}$/;
 const TERMS_VERSION = /^v[0-9]+$/;
 const INTEGER = /^[0-9]+$/;
 
@@ -48,10 +49,11 @@ function toInteger(value) {
   return INTEGER.test(text) ? Number(text) : null;
 }
 
-/* Strip spaces and dashes only. A +91 or a leading 0 stays, so it fails the
- * rule: whether to accept those is a product decision (§5.1). */
+/* Strip spaces, dashes, dots and parentheses (§5.1), so "+1 (610) 555-0123"
+ * becomes "+16105550123". The "+" and the country code are kept: they are
+ * required. */
 export function normalisePhone(value) {
-  return String(value ?? "").replace(/[\s-]/g, "");
+  return String(value ?? "").replace(/[\s\-.()]/g, "");
 }
 
 /* The two semesters of an academic year: 2y−1 and 2y. */
@@ -168,6 +170,11 @@ export function responseAction(result) {
   if (!result || result.failure) return generic;
 
   const { status, body } = result;
+  // A 401 always means the sign-in is no longer good, so it goes back to
+  // screen 1 even without a JSON body.
+  if (status === 401) {
+    return { kind: "signin", message: errorMessage(body) ?? EXPIRED_MESSAGE };
+  }
   if (body === undefined) return generic;
 
   if (status === 200) {
@@ -183,9 +190,6 @@ export function responseAction(result) {
     return typeof field === "string" && field
       ? { kind: "field", field, message }
       : { kind: "form", message };
-  }
-  if (status === 401) {
-    return { kind: "signin", message: errorMessage(body) ?? EXPIRED_MESSAGE };
   }
   if (status === 503) {
     return { kind: "form", message: errorMessage(body) ?? GENERIC_ERROR };

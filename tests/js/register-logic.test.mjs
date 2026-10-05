@@ -24,7 +24,7 @@ const COURSES = ["intro-to-ai", "foundations-for-ai", "applied-machine-learning"
 
 const VALID = {
   full_name: "Asha Rao",
-  contact_number: "9876543210",
+  contact_number: "+91 98765 43210",
   university_name: "Anna University",
   degree_program: "B.Tech Computer Science",
   academic_year: "2",
@@ -46,7 +46,7 @@ describe("§5.1 messages are the spec's exact text", () => {
   test("every message", () => {
     assert.deepEqual(MESSAGES, {
       full_name: "Enter your full name.",
-      contact_number: "Enter a 10-digit mobile number.",
+      contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
       university_name: "Enter your university.",
       degree_program: "Enter your degree program.",
       academic_year_first: "First-year students are not eligible yet.",
@@ -67,7 +67,7 @@ describe("§5.1 validation", () => {
     assert.deepEqual(errors, []);
     assert.deepEqual(body, {
       full_name: "Asha Rao",
-      contact_number: "9876543210",
+      contact_number: "+919876543210",
       university_name: "Anna University",
       degree_program: "B.Tech Computer Science",
       academic_year: 2,
@@ -100,33 +100,35 @@ describe("§5.1 validation", () => {
     });
   }
 
-  describe("contact_number: ^[6-9][0-9]{9}$", () => {
+  describe("contact_number: ^\+[0-9]{8,15}$ (E.164)", () => {
     const fails = (value) => only("contact_number", MESSAGES.contact_number, { contact_number: value });
+    const passes = (value) => assert.deepEqual(errorsFor({ contact_number: value }), []);
+    test("India passes", () => passes("+91 98765 43210"));
+    test("the US passes", () => passes("+1 (610) 555-0123"));
+    test("the UK passes", () => passes("+44 20 7946 0958"));
+    test("Germany, with dots, passes", () => passes("+49.30.1234.5678"));
+    test("8 digits pass", () => passes("+12345678"));
+    test("15 digits pass", () => passes("+123456789012345"));
     test("empty fails", () => fails(""));
-    test("9 digits fail", () => fails("987654321"));
-    test("11 digits fail", () => fails("98765432101"));
-    test("starting with 5 fails", () => fails("5876543210"));
-    test("letters fail", () => fails("98765abcde"));
-    test("+91 is not stripped, so it fails", () => fails("+919876543210"));
-    test("a leading 0 is not stripped, so it fails", () => fails("09876543210"));
-    for (const first of ["6", "7", "8", "9"]) {
-      test(`starting with ${first} passes`, () => {
-        assert.deepEqual(errorsFor({ contact_number: first + "876543210" }), []);
-      });
-    }
+    test("without + fails", () => fails("9876543210"));
+    test("a leading 00 instead of + fails", () => fails("0091 98765 43210"));
+    test("7 digits fail", () => fails("+1234567"));
+    test("16 digits fail", () => fails("+1234567890123456"));
+    test("letters fail", () => fails("+91 98765 abcde"));
+    test("a + in the middle fails", () => fails("+91+9876543210"));
+    test("just + fails", () => fails("+"));
   });
 
-  describe("phone normalisation strips spaces and dashes only", () => {
-    test("spaces", () => assert.equal(normalisePhone("98765 43210"), "9876543210"));
-    test("dashes", () => assert.equal(normalisePhone("98765-43210"), "9876543210"));
-    test("mixed, with surrounding space", () => {
-      assert.equal(normalisePhone(" 987-654 3210 "), "9876543210");
-    });
-    test("keeps + and leading 0", () => assert.equal(normalisePhone("+91 0987"), "+910987"));
+  describe("phone normalisation strips spaces, dashes, dots and parentheses", () => {
+    test("India", () => assert.equal(normalisePhone("+91 98765 43210"), "+919876543210"));
+    test("the US", () => assert.equal(normalisePhone("+1 (610) 555-0123"), "+16105550123"));
+    test("dots", () => assert.equal(normalisePhone("+49.30.1234.5678"), "+493012345678"));
+    test("tabs and surrounding space", () => assert.equal(normalisePhone(" +91\t98765-43210 "), "+919876543210"));
+    test("keeps + and digits only from separators", () => assert.equal(normalisePhone("+1 (2) 3.4-5"), "+12345"));
     test("the body carries the stripped number", () => {
-      const { errors, body } = validateForm({ ...VALID, contact_number: "98765 432-10" }, COURSES);
+      const { errors, body } = validateForm({ ...VALID, contact_number: "+1 (610) 555-0123" }, COURSES);
       assert.deepEqual(errors, []);
-      assert.equal(body.contact_number, "9876543210");
+      assert.equal(body.contact_number, "+16105550123");
     });
   });
 
@@ -280,9 +282,9 @@ describe("§5.4 response handling", () => {
   });
 
   test("422 with field → under that input", () => {
-    const body = { error: { code: "VALIDATION_ERROR", message: "Enter a 10-digit mobile number.", field: "contact_number" } };
+    const body = { error: { code: "VALIDATION_ERROR", message: MESSAGES.contact_number, field: "contact_number" } };
     assert.deepEqual(responseAction({ status: 422, body }), {
-      kind: "field", field: "contact_number", message: "Enter a 10-digit mobile number.",
+      kind: "field", field: "contact_number", message: MESSAGES.contact_number,
     });
   });
 
@@ -296,6 +298,10 @@ describe("§5.4 response handling", () => {
   test("401 → back to sign-in with the message", () => {
     const body = { error: { code: "GOOGLE_AUTH_REQUIRED", message: EXPIRED_MESSAGE } };
     assert.deepEqual(responseAction({ status: 401, body }), { kind: "signin", message: EXPIRED_MESSAGE });
+  });
+
+  test("401 without a JSON body → back to sign-in", () => {
+    assert.deepEqual(responseAction({ status: 401, body: undefined }), { kind: "signin", message: EXPIRED_MESSAGE });
   });
 
   test("503 → the message at the top of the form", () => {

@@ -140,11 +140,6 @@ document.getElementById("register-switch").addEventListener("click", () => {
   toSignin();
 });
 
-document.getElementById("register-another").addEventListener("click", () => {
-  if (session && !isExpiring(session.exp, Date.now())) toDetails();
-  else toSignin();
-});
-
 /* --- Form (§7.3) ---------------------------------------------------------- */
 
 function fillSemesters() {

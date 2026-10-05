@@ -40,8 +40,9 @@ nav: enroll
           </div>
 
           <div class="form-field form-field--full">
-            <label class="field-label" for="register-contact_number">Mobile number</label>
-            <input id="register-contact_number" name="contact_number" type="tel" inputmode="numeric" autocomplete="tel-national" required aria-describedby="register-contact_number-error">
+            <label class="field-label" for="register-contact_number">Phone number</label>
+            <input id="register-contact_number" name="contact_number" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" required aria-describedby="register-contact_number-hint register-contact_number-error">
+            <span class="field-hint" id="register-contact_number-hint">Include your country code.</span>
             <p class="register-error" id="register-contact_number-error"></p>
           </div>
 
@@ -105,7 +106,7 @@ nav: enroll
       <h1 class="register-heading" tabindex="-1">Check your email</h1>
       <p>We sent a Google Classroom invitation for <strong data-slot="course"></strong> to <strong data-slot="email"></strong>. Open it and click <strong>Join</strong>. If you don&#8217;t see it, check your spam folder. If you&#8217;ve already joined this class, just open Google Classroom.</p>
       <p><a class="btn" id="register-classroom" href="https://classroom.google.com/">Open Google Classroom</a></p>
-      <p><button type="button" class="register-link" id="register-another">Register for another course</button></p>
+      <p><a href="{{site_url}}/">Back to Hanku</a></p>
     </div>
 
   </div>
