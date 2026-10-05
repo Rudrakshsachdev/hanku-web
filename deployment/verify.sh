@@ -31,6 +31,13 @@ import yaml
 for r in yaml.safe_load(open('config.yml'))['site'].get('redirects') or []:
     print(r['from'], r['to'])")
 
+# code<space>to for every QR / short link. Same source the vhost renders from,
+# so adding a go_links entry updates this automatically.
+GO_LINKS=$(python3 -c "
+import yaml
+for g in yaml.safe_load(open('config.yml'))['site'].get('go_links') or []:
+    print(g['code'], g['to'])")
+
 # path: lines from every page's front matter, v1 and v2 kept apart.
 PATHS=$(python3 -c "
 import pathlib, re
@@ -123,6 +130,25 @@ while read -r from to; do
         esac
     fi
 done <<<"$REDIRECTS"
+
+head "QR / short links"
+# Each printed /go/<code> must 302 to its destination. 302 not 301 (so a
+# repointed code is never cached), and accept relative or absolute Location
+# like the redirects above. An empty go_links list skips straight past this.
+while read -r code to; do
+    [ -z "$code" ] && continue
+    hdr=$(curl -sI --max-time 20 "$URL/go/$code" | tr -d '\r')
+    st=$(printf '%s\n' "$hdr" | awk 'NR==1{print $2}')
+    loc=$(printf '%s\n' "$hdr" | awk '/^[Ll]ocation:/{print $2}')
+    if [ "$st" != 302 ]; then
+        bad "/go/$code -> $st (expected 302 to $to)"
+    else
+        case "$loc" in
+            "$to"|"$URL$to") ok "/go/$code -> $loc" ;;
+            *) bad "/go/$code -> $loc (expected $to)" ;;
+        esac
+    fi
+done <<<"$GO_LINKS"
 
 head "Hostnames"
 for a in $ALIASES; do

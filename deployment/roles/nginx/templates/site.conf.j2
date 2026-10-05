@@ -127,6 +127,21 @@ server {
 {%   endif %}
 {% endfor %}
 
+    # --- QR / short links ----------------------------------------------------
+    # /go/<code> → a destination you can re-point without reprinting the QR
+    # code. Edit go_links: in config.yml. 302 + no-store (like /pay/ above, not
+    # the 301s above): a repointed code takes effect on the next scan instead of
+    # sticking in a browser cache. An exact `=` match wins over the /go/ prefix
+    # below, which catches unknown codes and sends them to the homepage.
+{% for g in site.go_links | default([]) %}
+    location = /go/{{ g.code }} {
+        add_header Cache-Control "no-store" always;
+{{ sec_headers }}
+        return 302 {{ g.to }};
+    }
+{% endfor %}
+    location /go/ { return 302 /; }
+
     # --- Routing -------------------------------------------------------------
     # Pages live at /<slug>/index.html, so a trailing-slash URL maps directly.
     location / {
