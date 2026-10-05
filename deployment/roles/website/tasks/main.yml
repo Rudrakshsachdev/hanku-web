@@ -21,7 +21,8 @@
       --exclude=/.* --exclude=__pycache__/ --exclude=*.pyc
       --exclude=/src/ --exclude=/tmp/ --exclude=/docs/ --exclude=/deployment/
       --exclude=/node_modules/ --exclude=/build.py --exclude=/config.yml
-      --exclude=/Makefile --exclude=/README.md --exclude=.DS_Store
+      --exclude=/Makefile --exclude=/README.md --exclude=/CLAUDE.md
+      --exclude=/tests/ --exclude=.DS_Store
       --out-format=%n ./ /tmp/hanku-publish-check/
     chdir: "{{ playbook_dir }}/.."
   delegate_to: localhost
@@ -67,6 +68,8 @@
       - "--exclude=/config.yml"
       - "--exclude=/Makefile"
       - "--exclude=/README.md"
+      - "--exclude=/CLAUDE.md"
+      - "--exclude=/tests/"          # JS unit tests (make test-js)
       - "--exclude=.DS_Store"
   tags: [sync]
 
