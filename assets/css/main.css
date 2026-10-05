@@ -916,6 +916,33 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--purp
 }
 .notify button:hover { background: var(--purple); }
 
+/* 9.1 Free registration (/register/) — three screens, one shown at a time */
+.register-container { max-width: 720px; }
+.register-screen[hidden] { display: none; }
+.register-heading { font-size: var(--fs-h3); }
+.register-heading:focus { outline: 0; }
+.register-google { min-height: 44px; margin-top: 24px; }
+.register-account { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.register-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--purple);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.register-alert:empty,
+.register-error:empty { display: none; }
+.register-alert { margin: 0 0 18px; color: #b00020; font-weight: 600; }
+.register-error { margin: 6px 0 0; font-size: 14px; color: #b00020; }
+.register-check { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.register-check input { width: 20px; height: 20px; flex: none; }
+.register-submit { margin-top: 26px; }
+.register-submit:disabled { opacity: 0.6; cursor: progress; }
+.register-form select:disabled { opacity: 0.6; cursor: not-allowed; }
+.register-form [aria-invalid="true"] { border-color: #b00020; }
+
 /* 10. Responsive ---------------------------------------------------------- */
 
 @media (max-width: 1200px) {

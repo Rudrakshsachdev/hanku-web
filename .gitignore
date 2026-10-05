@@ -24,6 +24,7 @@ deployment/.venv/
 /message-received/
 /no-seats-available/
 /privacy/
+/register/
 /terms/
 /thank-you/
 /v2/

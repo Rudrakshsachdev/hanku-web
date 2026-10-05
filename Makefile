@@ -27,7 +27,7 @@ VENV_STAMP := $(VENV)/.installed
 ARGS      ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help build preview clean distclean deploy check ping site config tls lint verify install-deps doctor
+.PHONY: help build test-js preview clean distclean deploy check ping site config tls lint verify install-deps doctor
 
 ## ---------------------------------------------------------------- local ----
 
@@ -39,6 +39,12 @@ help:  ## List available targets
 
 build:  ## Generate the HTML from src/
 	python3 build.py
+
+# Node's built-in runner: no npm, no package.json. register-logic.js is an ES
+# module with a .js name; --experimental-detect-module lets Node 20 load it as
+# one (Node 22 does so by default and accepts the flag).
+test-js:  ## Unit-test the registration page's logic (Node 20+)
+	node --experimental-detect-module --test tests/js/*.test.mjs
 
 preview: build  ## Build, then serve locally on $(PORT)
 	@echo "→ http://localhost:$(PORT)"

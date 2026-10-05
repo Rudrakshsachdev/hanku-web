@@ -129,8 +129,10 @@ forms:
   success_path: /message-received/
 
 payments:
-  # Every course button links to /pay/<key> on our own site. nginx reads the
-  # visitor's country and redirects: India to Razorpay, everyone else to Stripe.
+  # nginx serves /pay/<key> on our own site: it reads the visitor's country and
+  # redirects, India to Razorpay, everyone else to Stripe. The course buttons
+  # now link to /register/ instead (see `registration` below); these routes
+  # stay live, unlinked, for later.
   # The provider URLs never appear in the HTML, so a US visitor cannot read the
   # India link out of the page source.
   #
@@ -163,3 +165,16 @@ payments:
       name: Applied Machine Learning
       default: https://buy.stripe.com/3cI00j5cJefx54vfkq3gk0G
       india: https://axisbpayments.razorpay.com/pl_Tav509LrticPKH/view?course_id=applied-machine-learning
+
+registration:
+  # The free registration page, /register/ (spec: self_learning_backend
+  # .scratch/kyc-registration/design/01-registration-spec.md §7.1). Course
+  # buttons link to /register/?course=<key>; the course list comes from
+  # payments.courses above. The /pay/<key> routes stay live, unlinked.
+  #
+  # For local runs point api_url at http://localhost:8001/registrations, and
+  # never commit that change (spec §6.1).
+  api_url: https://backend.hanku.com/registrations
+  # The Google OAuth client ID. Public, not a secret.
+  google_client_id: "490164052539-hivb3ajn9livhnpilcep63dpg171adm7.apps.googleusercontent.com"
+  terms_version: v1    # bump in the same change that edits /terms/

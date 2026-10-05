@@ -1,0 +1,321 @@
+// Unit tests for assets/js/register-logic.js. Run with `make test-js`.
+// Covers spec §7.5 (self_learning_backend .scratch/kyc-registration/design/
+// 01-registration-spec.md): every §5.1 rule and message, phone normalisation,
+// JWT decoding, semester options and the §5.4 response mapping.
+
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  MESSAGES,
+  GENERIC_ERROR,
+  EXPIRED_MESSAGE,
+  REQUEST_TIMEOUT_MS,
+  normalisePhone,
+  semesterOptions,
+  validateForm,
+  decodeJwtPayload,
+  isExpiring,
+  classroomUrl,
+  responseAction,
+} from "../../assets/js/register-logic.js";
+
+const COURSES = ["intro-to-ai", "foundations-for-ai", "applied-machine-learning"];
+
+const VALID = {
+  full_name: "Asha Rao",
+  contact_number: "9876543210",
+  university_name: "Anna University",
+  degree_program: "B.Tech Computer Science",
+  academic_year: "2",
+  semester: "3",
+  course_key: "intro-to-ai",
+  terms_version: "v1",
+  terms_accepted: true,
+};
+
+function errorsFor(overrides) {
+  return validateForm({ ...VALID, ...overrides }, COURSES).errors;
+}
+
+function only(field, message, overrides) {
+  assert.deepEqual(errorsFor(overrides), [{ field, message }]);
+}
+
+describe("§5.1 messages are the spec's exact text", () => {
+  test("every message", () => {
+    assert.deepEqual(MESSAGES, {
+      full_name: "Enter your full name.",
+      contact_number: "Enter a 10-digit mobile number.",
+      university_name: "Enter your university.",
+      degree_program: "Enter your degree program.",
+      academic_year_first: "First-year students are not eligible yet.",
+      academic_year: "Choose your year.",
+      semester: "Choose a semester that matches your year.",
+      course_key: "Choose a course.",
+      terms_version: "Please reload the page and try again.",
+      terms_accepted: "Accept the Terms & Conditions to continue.",
+    });
+    assert.equal(GENERIC_ERROR, "Something went wrong. Please try again.");
+    assert.equal(EXPIRED_MESSAGE, "Your Google sign-in has expired. Please sign in again.");
+  });
+});
+
+describe("§5.1 validation", () => {
+  test("the spec's example body is valid and is sent as typed JSON", () => {
+    const { errors, body } = validateForm(VALID, COURSES);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(body, {
+      full_name: "Asha Rao",
+      contact_number: "9876543210",
+      university_name: "Anna University",
+      degree_program: "B.Tech Computer Science",
+      academic_year: 2,
+      semester: 3,
+      course_key: "intro-to-ai",
+      terms_version: "v1",
+      terms_accepted: true,
+    });
+  });
+
+  for (const [field, message] of [
+    ["full_name", MESSAGES.full_name],
+    ["university_name", MESSAGES.university_name],
+    ["degree_program", MESSAGES.degree_program],
+  ]) {
+    describe(`${field}: trimmed, 2–500 characters`, () => {
+      test("empty fails", () => only(field, message, { [field]: "" }));
+      test("1 character fails", () => only(field, message, { [field]: "A" }));
+      test("whitespace around 1 character fails", () => only(field, message, { [field]: "   A   " }));
+      test("2 characters pass", () => assert.deepEqual(errorsFor({ [field]: "Al" }), []));
+      test("500 characters pass", () => assert.deepEqual(errorsFor({ [field]: "a".repeat(500) }), []));
+      test("501 characters fail", () => only(field, message, { [field]: "a".repeat(501) }));
+      test("counts characters, not UTF-16 units", () => {
+        assert.deepEqual(errorsFor({ [field]: "😀".repeat(500) }), []);
+      });
+      test("is trimmed in the body", () => {
+        const { body } = validateForm({ ...VALID, [field]: "  Asha Rao  " }, COURSES);
+        assert.equal(body[field], "Asha Rao");
+      });
+    });
+  }
+
+  describe("contact_number: ^[6-9][0-9]{9}$", () => {
+    const fails = (value) => only("contact_number", MESSAGES.contact_number, { contact_number: value });
+    test("empty fails", () => fails(""));
+    test("9 digits fail", () => fails("987654321"));
+    test("11 digits fail", () => fails("98765432101"));
+    test("starting with 5 fails", () => fails("5876543210"));
+    test("letters fail", () => fails("98765abcde"));
+    test("+91 is not stripped, so it fails", () => fails("+919876543210"));
+    test("a leading 0 is not stripped, so it fails", () => fails("09876543210"));
+    for (const first of ["6", "7", "8", "9"]) {
+      test(`starting with ${first} passes`, () => {
+        assert.deepEqual(errorsFor({ contact_number: first + "876543210" }), []);
+      });
+    }
+  });
+
+  describe("phone normalisation strips spaces and dashes only", () => {
+    test("spaces", () => assert.equal(normalisePhone("98765 43210"), "9876543210"));
+    test("dashes", () => assert.equal(normalisePhone("98765-43210"), "9876543210"));
+    test("mixed, with surrounding space", () => {
+      assert.equal(normalisePhone(" 987-654 3210 "), "9876543210");
+    });
+    test("keeps + and leading 0", () => assert.equal(normalisePhone("+91 0987"), "+910987"));
+    test("the body carries the stripped number", () => {
+      const { errors, body } = validateForm({ ...VALID, contact_number: "98765 432-10" }, COURSES);
+      assert.deepEqual(errors, []);
+      assert.equal(body.contact_number, "9876543210");
+    });
+  });
+
+  describe("academic_year: 1–6, and not 1", () => {
+    test("year 1 has its own message", () => {
+      assert.deepEqual(errorsFor({ academic_year: "1", semester: "1" }), [
+        { field: "academic_year", message: MESSAGES.academic_year_first },
+      ]);
+    });
+    for (const year of ["", "0", "7", "abc", "2.5"]) {
+      test(`${JSON.stringify(year)} fails with "Choose your year."`, () => {
+        const errors = errorsFor({ academic_year: year });
+        assert.deepEqual(errors[0], { field: "academic_year", message: MESSAGES.academic_year });
+      });
+    }
+    for (const year of [2, 3, 4, 5, 6]) {
+      test(`year ${year} passes`, () => {
+        assert.deepEqual(errorsFor({ academic_year: String(year), semester: String(2 * year) }), []);
+      });
+    }
+  });
+
+  describe("semester: 1–12 and 2·year−1 or 2·year", () => {
+    const fails = (overrides) => only("semester", MESSAGES.semester, overrides);
+    test("empty fails", () => fails({ semester: "" }));
+    test("a semester from another year fails", () => fails({ academic_year: "2", semester: "5" }));
+    test("2y−1 passes", () => assert.deepEqual(errorsFor({ academic_year: "3", semester: "5" }), []));
+    test("2y passes", () => assert.deepEqual(errorsFor({ academic_year: "3", semester: "6" }), []));
+    test("13 fails", () => {
+      const errors = errorsFor({ academic_year: "7", semester: "13" });
+      assert.ok(errors.some((e) => e.field === "semester" && e.message === MESSAGES.semester));
+    });
+    test("with no valid year, any semester fails", () => {
+      const errors = errorsFor({ academic_year: "", semester: "3" });
+      assert.ok(errors.some((e) => e.field === "semester"));
+    });
+  });
+
+  describe("course_key: a known course", () => {
+    test("empty fails", () => only("course_key", MESSAGES.course_key, { course_key: "" }));
+    test("unknown fails", () => only("course_key", MESSAGES.course_key, { course_key: "robotics" }));
+    for (const key of COURSES) {
+      test(`${key} passes`, () => assert.deepEqual(errorsFor({ course_key: key }), []));
+    }
+  });
+
+  describe("terms_version: ^v[0-9]+$", () => {
+    for (const version of ["", "1", "v", "V1", "v1.0", " v1"]) {
+      test(`${JSON.stringify(version)} fails`, () => {
+        only("terms_version", MESSAGES.terms_version, { terms_version: version });
+      });
+    }
+    test("v12 passes", () => assert.deepEqual(errorsFor({ terms_version: "v12" }), []));
+  });
+
+  describe("terms_accepted: must be true", () => {
+    test("false fails", () => only("terms_accepted", MESSAGES.terms_accepted, { terms_accepted: false }));
+    test("the string 'true' fails", () => {
+      only("terms_accepted", MESSAGES.terms_accepted, { terms_accepted: "true" });
+    });
+  });
+
+  test("errors come back in form order", () => {
+    const { errors } = validateForm({ terms_accepted: false }, COURSES);
+    assert.deepEqual(errors.map((e) => e.field), [
+      "full_name", "contact_number", "university_name", "degree_program",
+      "academic_year", "semester", "course_key", "terms_version", "terms_accepted",
+    ]);
+  });
+});
+
+describe("semester options follow the year", () => {
+  for (const year of [1, 2, 3, 4, 5, 6]) {
+    test(`year ${year} → ${2 * year - 1}, ${2 * year}`, () => {
+      assert.deepEqual(semesterOptions(year), [2 * year - 1, 2 * year]);
+      assert.deepEqual(semesterOptions(String(year)), [2 * year - 1, 2 * year]);
+    });
+  }
+  for (const year of ["", "0", "7", null, undefined, "x"]) {
+    test(`${JSON.stringify(year)} → none`, () => assert.deepEqual(semesterOptions(year), []));
+  }
+});
+
+describe("JWT payload decoding (display only)", () => {
+  const b64url = (text) =>
+    Buffer.from(text, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const token = (payload) => `${b64url('{"alg":"RS256"}')}.${b64url(JSON.stringify(payload))}.sig`;
+
+  test("reads email, name and exp", () => {
+    const payload = { email: "asha.rao@gmail.com", name: "Asha Rao", exp: 1900000000 };
+    assert.deepEqual(decodeJwtPayload(token(payload)), payload);
+  });
+
+  test("decodes a non-ASCII name as UTF-8", () => {
+    const payload = { email: "j@example.com", name: "José Müller 李雷 😀" };
+    assert.equal(decodeJwtPayload(token(payload)).name, "José Müller 李雷 😀");
+  });
+
+  test("handles a segment with missing padding", () => {
+    for (const name of ["A", "Ab", "Abc", "Abcd"]) {
+      const payload = { email: "a@b.co", name };
+      const segment = token(payload).split(".")[1];
+      assert.ok(!segment.includes("="));
+      assert.deepEqual(decodeJwtPayload(token(payload)), payload);
+    }
+    // At least one of the cases above really needs padding.
+    assert.ok(["A", "Ab", "Abc", "Abcd"].some((name) => b64url(JSON.stringify({ email: "a@b.co", name })).length % 4 !== 0));
+  });
+
+  test("handles base64url characters - and _", () => {
+    // ">>>" and "???" encode to "Pj4-" and "Pz8_" in base64url.
+    const payload = { email: "a@b.co", name: ">>>???" };
+    assert.match(token(payload), /[-_]/);
+    assert.deepEqual(decodeJwtPayload(token(payload)), payload);
+  });
+
+  for (const bad of ["", "abc", "a.!!!.c", "a." + b64url("not json") + ".c", null, undefined]) {
+    test(`malformed ${JSON.stringify(bad)} → null`, () => assert.equal(decodeJwtPayload(bad), null));
+  }
+});
+
+describe("expiry check before submit", () => {
+  const now = 1_800_000_000_000;
+  const nowS = now / 1000;
+  test("an hour left is fine", () => assert.equal(isExpiring(nowS + 3600, now), false));
+  test("61 s left is fine", () => assert.equal(isExpiring(nowS + 61, now), false));
+  test("59 s left is expiring", () => assert.equal(isExpiring(nowS + 59, now), true));
+  test("already expired", () => assert.equal(isExpiring(nowS - 1, now), true));
+  test("no exp counts as expired", () => assert.equal(isExpiring(undefined, now), true));
+});
+
+test("the Classroom link selects the account", () => {
+  assert.equal(
+    classroomUrl("asha.rao+x@gmail.com"),
+    "https://classroom.google.com/?authuser=asha.rao%2Bx%40gmail.com"
+  );
+});
+
+describe("§5.4 response handling", () => {
+  test("the timeout is 45 s", () => assert.equal(REQUEST_TIMEOUT_MS, 45000));
+
+  test("200 → screen 3 with email and course name", () => {
+    assert.deepEqual(
+      responseAction({ status: 200, body: { email: "asha.rao@gmail.com", course_name: "Intro to AI" } }),
+      { kind: "success", email: "asha.rao@gmail.com", courseName: "Intro to AI" }
+    );
+  });
+
+  test("200 with an unexpected body → generic error", () => {
+    assert.deepEqual(responseAction({ status: 200, body: {} }), { kind: "form", message: GENERIC_ERROR });
+  });
+
+  test("422 with field → under that input", () => {
+    const body = { error: { code: "VALIDATION_ERROR", message: "Enter a 10-digit mobile number.", field: "contact_number" } };
+    assert.deepEqual(responseAction({ status: 422, body }), {
+      kind: "field", field: "contact_number", message: "Enter a 10-digit mobile number.",
+    });
+  });
+
+  test("422 without field → top of form", () => {
+    const body = { error: { code: "VALIDATION_ERROR", message: "Please reload the page and try again." } };
+    assert.deepEqual(responseAction({ status: 422, body }), {
+      kind: "form", message: "Please reload the page and try again.",
+    });
+  });
+
+  test("401 → back to sign-in with the message", () => {
+    const body = { error: { code: "GOOGLE_AUTH_REQUIRED", message: EXPIRED_MESSAGE } };
+    assert.deepEqual(responseAction({ status: 401, body }), { kind: "signin", message: EXPIRED_MESSAGE });
+  });
+
+  test("503 → the message at the top of the form", () => {
+    const message = "We couldn't send your invitation right now. Please try again in a few minutes.";
+    const body = { error: { code: "ENROLLMENT_FAILED", message } };
+    assert.deepEqual(responseAction({ status: 503, body }), { kind: "form", message });
+  });
+
+  for (const [label, result] of [
+    ["429 (nginx HTML, not JSON)", { status: 429, body: undefined }],
+    ["429 with JSON", { status: 429, body: { error: { message: "slow down" } } }],
+    ["500", { status: 500, body: { error: { message: "boom" } } }],
+    ["404", { status: 404, body: undefined }],
+    ["non-JSON 200", { status: 200, body: undefined }],
+    ["non-JSON 503", { status: 503, body: undefined }],
+    ["network error", { failure: "network" }],
+    ["timeout", { failure: "timeout" }],
+  ]) {
+    test(`${label} → generic error`, () => {
+      assert.deepEqual(responseAction(result), { kind: "form", message: GENERIC_ERROR });
+    });
+  }
+});
