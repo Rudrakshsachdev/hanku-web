@@ -177,4 +177,6 @@ registration:
   api_url: https://backend.hanku.com/registrations
   # The Google OAuth client ID. Public, not a secret.
   google_client_id: "490164052539-hivb3ajn9livhnpilcep63dpg171adm7.apps.googleusercontent.com"
-  terms_version: v1    # bump in the same change that edits /terms/
+  # Bump in the same change that edits /terms/. v1: accepted while the link
+  # pointed at /privacy/; v2: the Terms of Service of July 13, 2026.
+  terms_version: v2
