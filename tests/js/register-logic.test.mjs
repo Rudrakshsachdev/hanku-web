@@ -526,6 +526,31 @@ describe("spec 03 §5.4: responseAction (register)", () => {
   }
 });
 
+describe("spec 03 §5.4: in_class with class_url (both actions)", () => {
+  const CLASS_URL = "https://classroom.google.com/c/ODc1MzczMDcxNTAy";
+  const IN_CLASS = { kind: "in_class", email: EMAIL, courseName: COURSE };
+  const body = (extra) => ({ result: "in_class", email: EMAIL, course_name: COURSE, ...extra });
+
+  for (const [name, action] of [["responseAction", responseAction], ["lookupAction", lookupAction]]) {
+    test(`${name}: a valid class_url → classUrl`, () => {
+      assert.deepEqual(action({ status: 200, body: body({ class_url: CLASS_URL }) }), { ...IN_CLASS, classUrl: CLASS_URL });
+    });
+
+    for (const [label, extra] of [
+      ["without class_url", {}],
+      ["class_url on another host", { class_url: "https://evil.example/c/x" }],
+      ["class_url on a lookalike host", { class_url: "https://classroom.google.com.evil.example/c/x" }],
+      ["class_url that is Classroom's home page", { class_url: "https://classroom.google.com/" }],
+      ["an http class_url", { class_url: "http://classroom.google.com/c/x" }],
+      ["a non-string class_url", { class_url: 1 }],
+    ]) {
+      test(`${name}: ${label} → screen 5 without classUrl, not malformed`, () => {
+        assert.deepEqual(action({ status: 200, body: body(extra) }), IN_CLASS);
+      });
+    }
+  }
+});
+
 describe("spec 03 §5.4: lookupAction", () => {
   const DETAILS = { kind: "details" };
   const ok = (body) => lookupAction({ status: 200, body });

@@ -115,10 +115,12 @@ function toRegistered(email, courseName, joinUrl) {
   show("registered");
 }
 
-function toInClass(email, courseName) {
+function toInClass(email, courseName, classUrl) {
   setText(screens.in_class, "email", email);
   setText(screens.in_class, "course", courseName);
-  document.getElementById("register-in-class-classroom").href = classroomUrl(email);
+  document.getElementById("register-in-class-classroom").href = classUrl
+    ? withAuthuser(classUrl, email)
+    : classroomUrl(email);
   show("in_class");
 }
 
@@ -155,7 +157,7 @@ async function lookUp() {
   const action = lookupAction(await send(config.lookupUrl, body, LOOKUP_TIMEOUT_MS));
 
   if (action.kind === "registered") toRegistered(action.email, action.courseName, action.joinUrl);
-  else if (action.kind === "in_class") toInClass(action.email, action.courseName);
+  else if (action.kind === "in_class") toInClass(action.email, action.courseName, action.classUrl);
   else if (action.kind === "join_link") toJoin(action.email, action.courseName, action.joinUrl);
   else if (action.kind === "signin") toSignin(action.message);
   else toDetails();
@@ -317,7 +319,7 @@ async function onSubmit(event) {
   setBusy(false);
 
   if (action.kind === "invited") toDone(action.email, action.courseName);
-  else if (action.kind === "in_class") toInClass(action.email, action.courseName);
+  else if (action.kind === "in_class") toInClass(action.email, action.courseName, action.classUrl);
   else if (action.kind === "join_link") toJoin(action.email, action.courseName, action.joinUrl);
   else if (action.kind === "signin") toSignin(action.message);
   else if (action.kind === "field") showError(action.field, action.message)?.focus();

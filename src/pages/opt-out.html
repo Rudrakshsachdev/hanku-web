@@ -1,0 +1,130 @@
+<!--
+out: opt-out/index.html
+path: /opt-out/
+title: Do Not Sell My Personal Information – Hanku
+description: Opt out of the sale of your personal data or of personalized advertising, or make another privacy rights request to Hanku.
+nav:
+-->
+
+<!-- Converted from docs/policies/privacy-opt-out-page-2026-07-13.docx (version
+     of July 13, 2026). Keep the wording identical to the document; for a new
+     revision, convert the new document rather than editing this by hand.
+     The request form posts to the same hosted form service as the site's
+     contact forms (forms.* in config.yml) and lands on /message-received/. -->
+<section class="section section--flush section--inset">
+  <div class="container prose">
+    <p class="eyebrow">Request Page</p>
+    <h1>Do Not Sell My Personal Information</h1>
+    <p><strong>Opt-Out Page</strong></p>
+    <p>We believe that everyone should be able to control the collection and use of their personal information. While this opt-out page is required for a small group of our users, we've expanded this option to include all of our users.</p>
+
+    <h2>How to Opt-Out of Personalized Advertising</h2>
+    <ul>
+      <li><u>Google</u>. For information on how to control Google's collection and use of your data, please visit Google's page, "<a href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites or apps that use our services</a>". Google also provides an opt-out plugin for web browsers, located at: <a href="https://tools.google.com/dlpage/gaoptout/">https://tools.google.com/dlpage/gaoptout/</a>.</li>
+      <li><u>Other Options to Limit Personalized Advertising</u>. The Network Advertising Initiative (NAI) and the Digital Advertising Alliance (DAA) each enable you to opt-out of receiving personalized advertising in the future from their member organizations. NAI’s opt-out page is located at: <a href="https://thenai.org/how-to-opt-out/">https://thenai.org/how-to-opt-out/</a>. DAA’s opt-out page is located at: <a href="https://optout.aboutads.info/">https://optout.aboutads.info/</a>.</li>
+    </ul>
+
+    <h2>How to Exercise Your Privacy Rights</h2>
+    <p>If you would like to exercise any of your Privacy rights as described in our <a href="/privacy/">Privacy Statement</a>, please do one of the following:</p>
+    <ul>
+      <li>Use the <a href="#request-form">Request Form</a> (below) to opt out or for additional privacy rights requests.</li>
+      <li>Email us at <a href="mailto:legal@hanku.com">legal@hanku.com</a>; or</li>
+      <li>Write to us at “Attn: Privacy, Hanku LLC, 75 Valley Stream Parkway, Malvern, PA 19355.”</li>
+    </ul>
+    <p>Please note that you may only make a data access or data portability disclosure request twice within a 12-month period.</p>
+
+    <h2>Verifying Your Identity</h2>
+    <p>If you choose to contact us directly, you will need to provide us with the following:</p>
+    <ul>
+      <li>Enough information to identify you (e.g., your full name, address, user/customer name or number, or matter reference number);</li>
+      <li>Proof of your identity and address (e.g., a copy of your driving license or passport and a recent utility or credit card bill); and</li>
+      <li>A description of what right you want to exercise and the information to which your request relates.</li>
+    </ul>
+    <p>We are not obligated to make a data access or data portability disclosure if we cannot verify that the person making the request is the person about whom we collected information, or is someone authorized to act on such person’s behalf.</p>
+    <p>Any Personal Data we collect from you to verify your identity in connection with you request will be used solely for the purposes of verification.</p>
+
+    <h2>Use of Email Addresses and Other Contact Information</h2>
+    <p>We collect the email addresses of those who voluntarily provide them to us, including unregistered users and registered users.</p>
+
+    <h2>Contact Us</h2>
+    <p>If you have questions or concerns about our <a href="/privacy/">Privacy Statement</a>, please contact us online at <a href="mailto:legal@hanku.com">legal@hanku.com</a>, or by postal mail addressed to:</p>
+    <p>Attn: Privacy, Hanku LLC, 75 Valley Stream Parkway, Malvern, PA 19355.</p>
+
+    <h2 id="request-form">Request Form</h2>
+    <p>Hanku respects your rights to opt out of our using your Personal Data, or to otherwise make a request from us under the law.</p>
+    <p>Some exclusions apply based on the restrictions set forth within the law. Some requests may be denied if eligibility cannot be verified.</p>
+    <p>(* indicates a required item.)</p>
+
+    <form class="form opt-out-form" action="{{form_action}}" method="post">
+      <input type="hidden" name="subject" value="Hanku — Do Not Sell / privacy rights request">
+{{include: partials/form-hidden.html}}
+      <div class="form-grid">
+        <label class="form-field">
+          <span class="field-label">First Name *</span>
+          <input type="text" name="first_name" autocomplete="given-name" required>
+        </label>
+        <label class="form-field">
+          <span class="field-label">Last Name *</span>
+          <input type="text" name="last_name" autocomplete="family-name" required>
+        </label>
+        <label class="form-field">
+          <span class="field-label">Email Address *</span>
+          <input type="email" name="email" autocomplete="email" required>
+        </label>
+        <label class="form-field">
+          <span class="field-label">Phone Number *</span>
+          <input type="tel" name="phone" autocomplete="tel" required>
+        </label>
+        <label class="form-field form-field--full">
+          <span class="field-label">Street Address *</span>
+          <input type="text" name="street_address" autocomplete="address-line1" required>
+        </label>
+        <label class="form-field form-field--full">
+          <span class="field-label">Address Line 2</span>
+          <input type="text" name="address_line_2" autocomplete="address-line2">
+        </label>
+        <label class="form-field">
+          <span class="field-label">City *</span>
+          <input type="text" name="city" autocomplete="address-level2" required>
+        </label>
+        <label class="form-field">
+          <span class="field-label">State *</span>
+          <input type="text" name="state" autocomplete="address-level1" required>
+        </label>
+        <label class="form-field">
+          <span class="field-label">Zip Code *</span>
+          <input type="text" name="zip_code" autocomplete="postal-code" required>
+        </label>
+      </div>
+
+      <fieldset class="opt-out-form__group">
+        <legend class="form-legend"><strong>Opt-Out Requests</strong></legend>
+        <ul class="radio-group">
+          <li><label><input type="checkbox" name="opt_out_sale" value="Opt out of the sale of my Personal Data"> Opt out of the sale of my Personal Data</label></li>
+          <li><label><input type="checkbox" name="opt_out_profiling_targeted_ads" value="Opt out of the use of my Personal Data for profiling or for targeted advertising"> Opt out of the use of my Personal Data for profiling or for targeted advertising</label></li>
+        </ul>
+      </fieldset>
+
+      <fieldset class="opt-out-form__group">
+        <legend class="form-legend"><strong>Additional Privacy Rights Requests</strong></legend>
+        <ul class="radio-group">
+          <li><label><input type="checkbox" name="request_copy" value="Request a copy of my Personal Data"> Request a copy of my Personal Data</label></li>
+          <li><label><input type="checkbox" name="request_to_know_california" value="(For California residents) Request to know about Personal Data disclosed, shared, or sold"> (For California residents) Request to know about Personal Data disclosed, shared, or sold</label></li>
+          <li><label><input type="checkbox" name="correct_or_update" value="Correct or update my Personal Data"> Correct or update my Personal Data</label></li>
+          <li><label><input type="checkbox" name="delete" value="Delete all my Personal Data"> Delete all my Personal Data</label></li>
+          <li><label><input type="checkbox" name="do_not_process_share_or_sell" value="Keep my Personal Data, but do not process it, and do not share it with or sell it to third parties"> Keep my Personal Data, but do not process it, and do not share it with or sell it to third parties</label></li>
+          <li><label><input type="checkbox" name="unsubscribe_marketing" value="Unsubscribe me from marketing and sales communications"> Unsubscribe me from marketing and sales communications</label></li>
+        </ul>
+      </fieldset>
+
+      <fieldset class="opt-out-form__group">
+        <legend class="form-legend"><strong>Confirmation</strong></legend>
+        <ul class="radio-group">
+          <li><label><input type="checkbox" name="confirmation" value="Confirmed: 18 or older, information true and correct" required> By submitting this form, I confirm that I am 18 years old or older, and that all of the information I have provided above is true and correct. *</label></li>
+        </ul>
+      </fieldset>
+
+      <button class="btn" type="submit" style="margin-top: 18px;">Submit request</button>
+    </form>
+  </div>
+</section>
