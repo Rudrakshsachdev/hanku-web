@@ -172,9 +172,13 @@ registration:
   # buttons link to /register/?course=<key>; the course list comes from
   # payments.courses above. The /pay/<key> routes stay live, unlinked.
   #
-  # For local runs point api_url at http://localhost:8001/registrations, and
-  # never commit that change (spec §6.1).
+  # For local runs point api_url at http://localhost:8001/registrations and
+  # lookup_url at http://localhost:8001/registrations/lookup, and never commit
+  # that change (spec 01 §6.1).
   api_url: https://backend.hanku.com/registrations
+  # Asked right after sign-in: is this account already registered for the
+  # course? (spec: 02-already-registered-spec.md)
+  lookup_url: https://backend.hanku.com/registrations/lookup
   # The Google OAuth client ID. Public, not a secret.
   google_client_id: "490164052539-hivb3ajn9livhnpilcep63dpg171adm7.apps.googleusercontent.com"
   terms_version: v1    # bump in the same change that edits /terms/

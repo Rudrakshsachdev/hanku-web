@@ -11,6 +11,9 @@ import {
   GENERIC_ERROR,
   EXPIRED_MESSAGE,
   REQUEST_TIMEOUT_MS,
+  LOOKUP_TIMEOUT_MS,
+  courseFromQuery,
+  lookupAction,
   normalisePhone,
   semesterOptions,
   validateForm,
@@ -322,6 +325,85 @@ describe("§5.4 response handling", () => {
   ]) {
     test(`${label} → generic error`, () => {
       assert.deepEqual(responseAction(result), { kind: "form", message: GENERIC_ERROR });
+    });
+  }
+});
+
+// Spec 02 (02-already-registered-spec.md) §6.4.
+
+describe("spec 02: courseFromQuery", () => {
+  test("a known key", () => assert.equal(courseFromQuery("?course=intro-to-ai", COURSES), "intro-to-ai"));
+  test("a known key among other parameters", () => {
+    assert.equal(courseFromQuery("?utm_source=qr&course=foundations-for-ai", COURSES), "foundations-for-ai");
+  });
+  test("no query string → null", () => assert.equal(courseFromQuery("", COURSES), null));
+  test("missing course → null", () => assert.equal(courseFromQuery("?utm_source=qr", COURSES), null));
+  test("empty value → null", () => assert.equal(courseFromQuery("?course=", COURSES), null));
+  test("unknown key → null", () => assert.equal(courseFromQuery("?course=typo", COURSES), null));
+  test("keys are case-sensitive", () => assert.equal(courseFromQuery("?course=Intro-To-AI", COURSES), null));
+});
+
+describe("spec 02 §5.4: lookupAction", () => {
+  const DETAILS = { kind: "details" };
+
+  test("the lookup timeout is 15 s", () => assert.equal(LOOKUP_TIMEOUT_MS, 15000));
+
+  test("200 registered: true → screen 4 with email and course name", () => {
+    const body = { registered: true, email: "asha.rao@gmail.com", course_name: "Foundations for AI" };
+    assert.deepEqual(lookupAction({ status: 200, body }), {
+      kind: "registered", email: "asha.rao@gmail.com", courseName: "Foundations for AI",
+    });
+  });
+
+  test("200 registered: false → screen 2", () => {
+    assert.deepEqual(lookupAction({ status: 200, body: { registered: false } }), DETAILS);
+  });
+
+  test("401 with a JSON body → screen 1 with its message", () => {
+    const body = { error: { code: "GOOGLE_AUTH_REQUIRED", message: EXPIRED_MESSAGE } };
+    assert.deepEqual(lookupAction({ status: 401, body }), { kind: "signin", message: EXPIRED_MESSAGE });
+  });
+
+  test("401 with another message → that message", () => {
+    const body = { error: { code: "GOOGLE_AUTH_REQUIRED", message: "Sign in again, please." } };
+    assert.deepEqual(lookupAction({ status: 401, body }), { kind: "signin", message: "Sign in again, please." });
+  });
+
+  test("401 without a JSON body → screen 1 with the expired message", () => {
+    assert.deepEqual(lookupAction({ status: 401, body: undefined }), { kind: "signin", message: EXPIRED_MESSAGE });
+  });
+
+  test("the 401 handling matches responseAction's", () => {
+    for (const body of [undefined, { error: { message: "x" } }, {}]) {
+      assert.deepEqual(lookupAction({ status: 401, body }), responseAction({ status: 401, body }));
+    }
+  });
+
+  for (const [label, result] of [
+    ["422", { status: 422, body: { error: { code: "VALIDATION_ERROR", message: "Choose a course.", field: "course_key" } } }],
+    ["429 (nginx HTML, not JSON)", { status: 429, body: undefined }],
+    ["503", { status: 503, body: { error: { code: "ENROLLMENT_FAILED", message: "We couldn't…" } } }],
+    ["500", { status: 500, body: { error: { message: "boom" } } }],
+    ["404", { status: 404, body: undefined }],
+    ["non-JSON 200", { status: 200, body: undefined }],
+    ["network error", { failure: "network" }],
+    ["timeout", { failure: "timeout" }],
+    ["no result", undefined],
+  ]) {
+    test(`${label} → screen 2, no error`, () => assert.deepEqual(lookupAction(result), DETAILS));
+  }
+
+  for (const [label, body] of [
+    ["registered: true without email", { registered: true, course_name: "Intro to AI" }],
+    ["registered: true without course_name", { registered: true, email: "a@b.co" }],
+    ["registered as a string", { registered: "true", email: "a@b.co", course_name: "Intro to AI" }],
+    ["an empty object", {}],
+    ["null", null],
+    ["an array", []],
+    ["the submit response shape", { email: "a@b.co", course_name: "Intro to AI" }],
+  ]) {
+    test(`200 with an unexpected shape (${label}) → screen 2`, () => {
+      assert.deepEqual(lookupAction({ status: 200, body }), DETAILS);
     });
   }
 });
