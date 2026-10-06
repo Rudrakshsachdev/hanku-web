@@ -59,6 +59,7 @@
   --grey-100: #f4f4f4;
   --grey-200: #e6e6e6;
   --grey-300: #e0e0e0;
+  --grey-600: #555555;
   --purple: #8a2be2;
   --blue: #0047ab;
   --ink: #1a1a1a;
@@ -250,14 +251,23 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 40px 0; }
 .btn--square { border-radius: 0; }
 .btn--wide { padding-left: 105px; padding-right: 105px; }   /* page-closing CTA */
 
-/* A closed course's "Enroll Now" (spec 04 §3.2): plain text, not a button. */
+/* A closed course's "Enroll Now" (spec 04 §3.2): text, not a button. Shaped
+ * like .btn on a grey fill so it reads as unavailable, with no hover or
+ * pointer, since it does nothing. */
 .course-soon {
   display: inline-flex;
   align-items: center;
-  color: var(--body-color);
+  justify-content: center;
+  padding: 23px 36px;
+  border-radius: 8px;
+  background: var(--grey-200);
+  color: var(--grey-600);
+  font-family: var(--font-body);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
+  letter-spacing: -0.010em;
+  cursor: default;
 }
 
 /* 6. Header --------------------------------------------------------------- */
