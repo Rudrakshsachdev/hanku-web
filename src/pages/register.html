@@ -8,11 +8,13 @@ nav: enroll
 
 <!-- Free registration (spec: self_learning_backend .scratch/kyc-registration/
      design/01-registration-spec.md §3, §7, extended by
-     02-already-registered-spec.md and 03-join-link-fallback-spec.md). Six screens, all state in memory:
+     02-already-registered-spec.md, 03-join-link-fallback-spec.md and
+     04-foundations-only-spec.md). Six screens, all state in memory:
      register.js shows one at a time, so a reload starts at sign-in. -->
 <section class="section register-page" id="register"
          data-api-url="{{register_api_url}}"
          data-lookup-url="{{register_lookup_url}}"
+         data-courses="{{register_courses}}"
          data-client-id="{{register_client_id}}"
          data-terms-version="{{register_terms_version}}">
   <div class="container register-container">
@@ -83,14 +85,7 @@ nav: enroll
             <p class="register-error" id="register-semester-error"></p>
           </div>
 
-          <div class="form-field form-field--full">
-            <label class="field-label" for="register-course_key">Course</label>
-            <select id="register-course_key" name="course_key" required aria-describedby="register-course_key-error">
-              <option value="">Choose a course</option>
-{{register_course_options}}
-            </select>
-            <p class="register-error" id="register-course_key-error"></p>
-          </div>
+{{register_course_field}}
 
           <div class="form-field form-field--full">
             <label class="register-check">

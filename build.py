@@ -16,6 +16,7 @@ Output is plain static HTML — nginx serves the root directly, no runtime neede
 """
 
 import hashlib
+import json
 import pathlib
 import re
 import sys
@@ -48,11 +49,7 @@ FORM_SUCCESS_PATH = CONFIG["forms"]["success_path"]
 NAV_KEYS = ("home", "about", "hiring", "jobseekers", "corporate", "enroll")
 
 COURSES = CONFIG["payments"]["courses"]
-
-# Each course button points at the free registration page with the course
-# preselected. The /pay/<key> routes stay live in nginx, just unlinked. See the
-# `registration` block in config.yml.
-ENROLL_PATHS = {course["key"]: "/register/?course=" + course["key"] for course in COURSES}
+COURSE_NAMES = {course["key"]: course["name"] for course in COURSES}
 
 REGISTRATION = CONFIG["registration"]
 for _key in ("api_url", "lookup_url", "google_client_id", "terms_version"):
@@ -62,14 +59,71 @@ for _key in ("api_url", "lookup_url", "google_client_id", "terms_version"):
 if not re.fullmatch(r"v[0-9]+", REGISTRATION["terms_version"]):
     sys.exit("config.yml: registration.terms_version must look like v1, v2, ...")
 
+# The courses /register/ takes registrations for, in config order (spec 04).
+# Every other course is closed: its page shows "Coming soon".
+OPEN_COURSES = REGISTRATION.get("open_courses")
+if not isinstance(OPEN_COURSES, list) or not OPEN_COURSES:
+    sys.exit("config.yml: registration.open_courses must list at least one course")
+for _index, _key in enumerate(OPEN_COURSES):
+    if not isinstance(_key, str) or _key not in COURSE_NAMES:
+        sys.exit(f"config.yml: registration.open_courses: unknown course '{_key}'")
+    if _key in OPEN_COURSES[:_index]:
+        sys.exit(f"config.yml: registration.open_courses lists '{_key}' twice")
 
-def course_options():
-    """The <option>s for the registration page's course select."""
-    return "\n".join(
-        '              <option value="%s">%s</option>'
-        % (escape(course["key"]), escape(course["name"]))
-        for course in COURSES
+
+def register_path(key):
+    """An open course's buttons point at the free registration page with the
+    course preselected. The /pay/<key> routes stay live in nginx, just
+    unlinked. See the `registration` block in config.yml."""
+    return "/register/?course=" + key
+
+
+# The enroll link (spec 04 §3.1): where "Enroll Now" in the header and footer
+# goes. With one open course, straight to its registration page; with several,
+# to the course list.
+ENROLL_NOW_URL = (
+    register_path(OPEN_COURSES[0]) if len(OPEN_COURSES) == 1 else "/enroll-now/"
+)
+
+# A closed course's "Enroll Now" button becomes this text (spec 04 §3.2). Only
+# the v1 markup matches; the v2 pages' buttons keep linking, to /enroll-now/.
+ENROLL_BUTTON = re.compile(r'<a class="[^"]*" href="\{\{enroll_url\}\}">Enroll Now</a>')
+COMING_SOON = '<span class="course-soon">Coming soon</span>'
+
+
+def register_courses():
+    """The open courses as a JSON object of key to name, for the register
+    page's data-courses attribute."""
+    courses = {key: COURSE_NAMES[key] for key in OPEN_COURSES}
+    return escape(json.dumps(courses))
+
+
+def register_course_field():
+    """Screen 2's course field (spec 04 §5.1). With one open course, its name
+    as text and a hidden input; with several, a select of the open courses."""
+    if len(OPEN_COURSES) == 1:
+        key = OPEN_COURSES[0]
+        return (
+            '          <div class="form-field form-field--full">\n'
+            '            <p class="register-course">Course: <strong>%s</strong></p>\n'
+            '            <input id="register-course_key" name="course_key" type="hidden" value="%s">\n'
+            '            <p class="register-error" id="register-course_key-error"></p>\n'
+            '          </div>'
+        ) % (escape(COURSE_NAMES[key]), escape(key))
+    options = "\n".join(
+        '              <option value="%s">%s</option>' % (escape(key), escape(COURSE_NAMES[key]))
+        for key in OPEN_COURSES
     )
+    return (
+        '          <div class="form-field form-field--full">\n'
+        '            <label class="field-label" for="register-course_key">Course</label>\n'
+        '            <select id="register-course_key" name="course_key" required aria-describedby="register-course_key-error">\n'
+        '              <option value="">Choose a course</option>\n'
+        '%s\n'
+        '            </select>\n'
+        '            <p class="register-error" id="register-course_key-error"></p>\n'
+        '          </div>'
+    ) % options
 
 
 def asset_version(relative_path):
@@ -213,7 +267,8 @@ def main():
             ("register_lookup_url", escape(REGISTRATION["lookup_url"])),
             ("register_client_id", escape(REGISTRATION["google_client_id"])),
             ("register_terms_version", escape(REGISTRATION["terms_version"])),
-            ("register_course_options", course_options()),
+            ("register_courses", register_courses()),
+            ("register_course_field", register_course_field()),
             ("register_js_version", register_v),
             ("register_logic_js_version", register_logic_v),
         ):
@@ -221,9 +276,13 @@ def main():
 
         enroll = meta.get("enroll")
         if enroll:
-            if enroll not in ENROLL_PATHS:
+            if enroll not in COURSE_NAMES:
                 sys.exit(f"{page.name}: unknown enroll key {enroll!r}")
-            body = body.replace("{{enroll_url}}", ENROLL_PATHS[enroll])
+            if enroll in OPEN_COURSES:
+                body = body.replace("{{enroll_url}}", register_path(enroll))
+            else:
+                body = ENROLL_BUTTON.sub(COMING_SOON, body)
+                body = body.replace("{{enroll_url}}", "/enroll-now/")
         elif "{{enroll_url}}" in body:
             sys.exit(f"{page.name}: uses {{{{enroll_url}}}} but has no `enroll:` key")
 
@@ -245,6 +304,8 @@ def main():
             ("social_facebook", SOCIAL["facebook"]),
             ("social_instagram", SOCIAL["instagram"]),
             ("social_linkedin", SOCIAL["linkedin"]),
+            # In the header and footer partials and in page bodies (spec 04).
+            ("enroll_now_url", escape(ENROLL_NOW_URL)),
         ):
             html = html.replace("{{%s}}" % key, value)
 
