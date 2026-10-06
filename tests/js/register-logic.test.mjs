@@ -35,6 +35,7 @@ const VALID = {
   contact_number: "+91 98765 43210",
   university_name: "Anna University",
   degree_program: "B.Tech Computer Science",
+  graduated: false,
   academic_year: "2",
   semester: "3",
   course_key: "intro-to-ai",
@@ -78,6 +79,7 @@ describe("§5.1 validation", () => {
       contact_number: "+919876543210",
       university_name: "Anna University",
       degree_program: "B.Tech Computer Science",
+      graduated: false,
       academic_year: 2,
       semester: 3,
       course_key: "intro-to-ai",
@@ -172,6 +174,61 @@ describe("§5.1 validation", () => {
     test("with no valid year, any semester fails", () => {
       const errors = errorsFor({ academic_year: "", semester: "3" });
       assert.ok(errors.some((e) => e.field === "semester"));
+    });
+  });
+
+  describe("spec 05 §6.4: graduated", () => {
+    const GRADUATE_BODY = {
+      full_name: "Asha Rao",
+      contact_number: "+919876543210",
+      university_name: "Anna University",
+      degree_program: "B.Tech Computer Science",
+      graduated: true,
+      course_key: "intro-to-ai",
+      terms_version: "v1",
+      terms_accepted: true,
+    };
+
+    test("graduated with no year or semester: no errors, neither key in the body", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, graduated: true, academic_year: "", semester: "" }, COURSES
+      );
+      assert.deepEqual(errors, []);
+      assert.deepEqual(body, GRADUATE_BODY);
+    });
+
+    test("graduated with a year and semester still in the hidden selects: neither is sent", () => {
+      const { errors, body } = validateForm({ ...VALID, graduated: true }, COURSES);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(body, GRADUATE_BODY);
+      assert.ok(!("academic_year" in body) && !("semester" in body));
+    });
+
+    test("graduated with year 1: no first-year error", () => {
+      assert.deepEqual(errorsFor({ graduated: true, academic_year: "1", semester: "1" }), []);
+    });
+
+    test("graduated with an invalid semester: no semester error", () => {
+      assert.deepEqual(errorsFor({ graduated: true, academic_year: "2", semester: "9" }), []);
+    });
+
+    test("not graduated: graduated false, year and semester in the body", () => {
+      const { body } = validateForm(VALID, COURSES);
+      assert.equal(body.graduated, false);
+      assert.equal(body.academic_year, 2);
+      assert.equal(body.semester, 3);
+    });
+
+    test("not graduated: the year and semester rules still apply", () => {
+      assert.deepEqual(errorsFor({ academic_year: "", semester: "" }).map((e) => e.field), [
+        "academic_year", "semester",
+      ]);
+    });
+
+    test("only the boolean true counts as graduated, like terms_accepted", () => {
+      const { errors, body } = validateForm({ ...VALID, graduated: "true", academic_year: "", semester: "" }, COURSES);
+      assert.equal(body.graduated, false);
+      assert.deepEqual(errors.map((e) => e.field), ["academic_year", "semester"]);
     });
   });
 

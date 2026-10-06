@@ -69,10 +69,14 @@ export function semesterOptions(year) {
 
 /* Check the form against §5.1.
  *
- * `raw` holds the form's values as read from the DOM: strings, and a boolean
- * for terms_accepted. `courseKeys` is the site's course list. Returns the
- * errors in form order as [{field, message}], and the request body without the
- * credential, which is only meaningful when there are no errors. */
+ * `raw` holds the form's values as read from the DOM: strings, and booleans
+ * for graduated and terms_accepted. `courseKeys` is the site's course list.
+ * Returns the errors in form order as [{field, message}], and the request body
+ * without the credential, which is only meaningful when there are no errors.
+ *
+ * A graduate skips the year and semester rules, and the body has no
+ * academic_year or semester keys, even if the hidden selects still hold
+ * values (spec 05 §5.1, §6.1). */
 export function validateForm(raw, courseKeys) {
   const errors = [];
   const fail = (field, message) => errors.push({ field, message });
@@ -81,6 +85,7 @@ export function validateForm(raw, courseKeys) {
   const contactNumber = normalisePhone(raw.contact_number);
   const universityName = String(raw.university_name ?? "").trim();
   const degreeProgram = String(raw.degree_program ?? "").trim();
+  const graduated = raw.graduated === true;
   const academicYear = toInteger(raw.academic_year);
   const semester = toInteger(raw.semester);
   const courseKey = String(raw.course_key ?? "");
@@ -92,14 +97,16 @@ export function validateForm(raw, courseKeys) {
   if (!isText(universityName)) fail("university_name", MESSAGES.university_name);
   if (!isText(degreeProgram)) fail("degree_program", MESSAGES.degree_program);
 
-  if (academicYear === 1) fail("academic_year", MESSAGES.academic_year_first);
-  else if (academicYear === null || academicYear < 1 || academicYear > 6) {
-    fail("academic_year", MESSAGES.academic_year);
-  }
+  if (!graduated) {
+    if (academicYear === 1) fail("academic_year", MESSAGES.academic_year_first);
+    else if (academicYear === null || academicYear < 1 || academicYear > 6) {
+      fail("academic_year", MESSAGES.academic_year);
+    }
 
-  if (semester === null || semester < 1 || semester > 12
-      || !semesterOptions(academicYear).includes(semester)) {
-    fail("semester", MESSAGES.semester);
+    if (semester === null || semester < 1 || semester > 12
+        || !semesterOptions(academicYear).includes(semester)) {
+      fail("semester", MESSAGES.semester);
+    }
   }
 
   if (!courseKeys.includes(courseKey)) fail("course_key", MESSAGES.course_key);
@@ -113,8 +120,8 @@ export function validateForm(raw, courseKeys) {
       contact_number: contactNumber,
       university_name: universityName,
       degree_program: degreeProgram,
-      academic_year: academicYear,
-      semester,
+      graduated,
+      ...(graduated ? {} : { academic_year: academicYear, semester }),
       course_key: courseKey,
       terms_version: termsVersion,
       terms_accepted: termsAccepted,

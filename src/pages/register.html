@@ -61,7 +61,15 @@ nav: enroll
             <p class="register-error" id="register-degree_program-error"></p>
           </div>
 
-          <div class="form-field">
+          <div class="form-field form-field--full">
+            <label class="register-check">
+              <input id="register-graduated" name="graduated" type="checkbox" aria-describedby="register-graduated-error">
+              <span>I've graduated</span>
+            </label>
+            <p class="register-error" id="register-graduated-error"></p>
+          </div>
+
+          <div class="form-field" id="register-academic_year-field">
             <label class="field-label" for="register-academic_year">Year</label>
             <select id="register-academic_year" name="academic_year" required aria-describedby="register-academic_year-error">
               <option value="">Choose your year</option>
@@ -75,7 +83,7 @@ nav: enroll
             <p class="register-error" id="register-academic_year-error"></p>
           </div>
 
-          <div class="form-field">
+          <div class="form-field" id="register-semester-field">
             <label class="field-label" for="register-semester">Semester</label>
             <select id="register-semester" name="semester" required disabled aria-describedby="register-semester-error">
               <option value="">Choose your year first</option>
