@@ -2,7 +2,8 @@
 // Covers spec §7.5 (self_learning_backend .scratch/kyc-registration/design/
 // 01-registration-spec.md): every §5.1 rule and message, phone normalisation,
 // JWT decoding, semester options and the §5.4 response mapping, as extended by
-// 02-already-registered-spec.md §6.4 and 03-join-link-fallback-spec.md §6.4.
+// 02-already-registered-spec.md §6.4, 03-join-link-fallback-spec.md §6.4 and
+// 04-foundations-only-spec.md §5.5.
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -403,6 +404,16 @@ describe("spec 02: courseFromQuery", () => {
   test("empty value → null", () => assert.equal(courseFromQuery("?course=", COURSES), null));
   test("unknown key → null", () => assert.equal(courseFromQuery("?course=typo", COURSES), null));
   test("keys are case-sensitive", () => assert.equal(courseFromQuery("?course=Intro-To-AI", COURSES), null));
+});
+
+// Spec 04 (04-foundations-only-spec.md) §5.5: the page passes only the open
+// courses, so a closed course's key is treated like an unknown one.
+describe("spec 04: courseFromQuery with only Foundations for AI open", () => {
+  const OPEN = ["foundations-for-ai"];
+  test("the open key", () => {
+    assert.equal(courseFromQuery("?course=foundations-for-ai", OPEN), "foundations-for-ai");
+  });
+  test("a closed course's key → null", () => assert.equal(courseFromQuery("?course=intro-to-ai", OPEN), null));
 });
 
 describe("spec 02 §5.4: lookupAction", () => {

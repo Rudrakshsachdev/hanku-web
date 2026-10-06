@@ -2,11 +2,11 @@
  *
  * Spec: self_learning_backend .scratch/kyc-registration/design/
  * 01-registration-spec.md §3 and §7, extended by 02-already-registered-spec.md
- * §3 and §6 and 03-join-link-fallback-spec.md §3 and §6. The rules, messages
- * and response handling live in register-logic.js; this file only moves
- * between the six screens, talks to
- * Google Identity Services and sends the two requests: the lookup after
- * sign-in, and the registration.
+ * §3 and §6, 03-join-link-fallback-spec.md §3 and §6, and
+ * 04-foundations-only-spec.md §3.3 and §5.1. The rules, messages and response
+ * handling live in register-logic.js; this file only moves between the six
+ * screens, talks to Google Identity Services and sends the two requests: the
+ * lookup after sign-in, and the registration.
  *
  * Everything is held in memory. Nothing goes to localStorage or
  * sessionStorage, so a reload starts again at sign-in (§7.4).
@@ -59,12 +59,10 @@ const formMessage = document.getElementById("register-form-message");
 const yearSelect = form.elements.academic_year;
 const semesterSelect = form.elements.semester;
 const graduatedBox = form.elements.graduated;
-const courseSelect = form.elements.course_key;
 
-// The site's courses, as build.py wrote them into the select.
-const courses = new Map(
-  [...courseSelect.options].filter((o) => o.value).map((o) => [o.value, o.textContent])
-);
+// The open courses, key → name, as build.py wrote them into data-courses
+// (spec 04 §5.1). The form has a course select only when there are several.
+const courses = new Map(Object.entries(JSON.parse(root.dataset.courses)));
 
 // The course key from ?course, set at start. The lookup always asks about this
 // course, even if the student later changes the select (spec 02 §3).
@@ -245,9 +243,11 @@ function clearErrors() {
 }
 
 /* Show a message under its input, or at the top of the form when no input on
- * the page has that name (§5.4). Returns the element to focus. */
+ * the page has that name (§5.4) or the input is hidden, as course_key is with
+ * one open course (spec 04 §5.1, §5.4). Returns the element to focus. */
 function showError(field, message) {
-  const slot = FIELDS.includes(field) ? errorSlot(field) : null;
+  const visible = FIELDS.includes(field) && form.elements[field].type !== "hidden";
+  const slot = visible ? errorSlot(field) : null;
   if (!slot) {
     formMessage.textContent = message;
     return null;
@@ -332,15 +332,17 @@ form.addEventListener("submit", onSubmit);
 
 /* --- Start ---------------------------------------------------------------- */
 
-// Step 0 (spec 02 §3): the page always has a known course. Without one, go to
-// the course list. replace() keeps /register/ out of the history, so Back does
-// not loop; Google's script is never loaded.
+// Step 0 (spec 02 §3, spec 04 §3.3): the page always has an open course. A
+// missing, unknown or closed key goes to the course list. replace() keeps
+// /register/ out of the history, so Back does not loop; Google's script is
+// never loaded.
 pageCourse = courseFromQuery(window.location.search, [...courses.keys()]);
 if (pageCourse === null) {
   window.location.replace("/enroll-now/");
 } else {
   screens.signin.querySelector(".register-heading").textContent =
     `Register for ${courses.get(pageCourse)}`;
-  courseSelect.value = pageCourse;
+  // The select, or the hidden input when only one course is open.
+  form.elements.course_key.value = pageCourse;
   loadGoogle();
 }

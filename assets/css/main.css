@@ -250,6 +250,16 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 40px 0; }
 .btn--square { border-radius: 0; }
 .btn--wide { padding-left: 105px; padding-right: 105px; }   /* page-closing CTA */
 
+/* A closed course's "Enroll Now" (spec 04 §3.2): plain text, not a button. */
+.course-soon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--body-color);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* 6. Header --------------------------------------------------------------- */
 
 .topbar {
@@ -937,6 +947,8 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--purp
 .register-heading { font-size: var(--fs-h3); }
 .register-heading:focus { outline: 0; }
 .register-google { min-height: 44px; margin-top: 24px; }
+/* "Course: …" with one open course; its error slot stays empty (spec 04 §5.1). */
+.register-course { margin: 0; }
 .register-account { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .register-link {
   padding: 0;

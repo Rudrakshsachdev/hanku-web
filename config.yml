@@ -168,9 +168,11 @@ payments:
 
 registration:
   # The free registration page, /register/ (spec: self_learning_backend
-  # .scratch/kyc-registration/design/01-registration-spec.md §7.1). Course
-  # buttons link to /register/?course=<key>; the course list comes from
-  # payments.courses above. The /pay/<key> routes stay live, unlinked.
+  # .scratch/kyc-registration/design/01-registration-spec.md §7.1, extended by
+  # 04-foundations-only-spec.md). An open course's buttons link to
+  # /register/?course=<key>; the course list comes from open_courses below,
+  # with names from payments.courses above. The /pay/<key> routes stay live,
+  # unlinked.
   #
   # For local runs point api_url at http://localhost:8001/registrations and
   # lookup_url at http://localhost:8001/registrations/lookup, and never commit
@@ -184,3 +186,9 @@ registration:
   # Bump in the same change that edits /terms/. v1: accepted while the link
   # pointed at /privacy/; v2: the Terms of Service of July 13, 2026.
   terms_version: v2
+  # Courses students can register for on /register/ (spec 04). Each is a key
+  # from payments.courses. Every other course's page shows "Coming soon".
+  # With one open course the header goes straight to its registration page and
+  # the form has no course select; with several, both come back.
+  open_courses:
+    - foundations-for-ai
