@@ -1,7 +1,8 @@
 // Unit tests for assets/js/register-logic.js. Run with `make test-js`.
 // Covers spec §7.5 (self_learning_backend .scratch/kyc-registration/design/
 // 01-registration-spec.md): every §5.1 rule and message, phone normalisation,
-// JWT decoding, semester options and the §5.4 response mapping.
+// JWT decoding, semester options and the §5.4 response mapping, as extended by
+// 02-already-registered-spec.md §6.4 and 03-join-link-fallback-spec.md §6.4.
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -21,9 +22,13 @@ import {
   isExpiring,
   classroomUrl,
   responseAction,
+  withAuthuser,
 } from "../../assets/js/register-logic.js";
 
 const COURSES = ["intro-to-ai", "foundations-for-ai", "applied-machine-learning"];
+const JOIN_URL = "https://classroom.google.com/c/ODc1MzczMDcxNTAy?cjc=mwzhrbon";
+const EMAIL = "asha.rao@gmail.com";
+const COURSE = "Foundations for AI";
 
 const VALID = {
   full_name: "Asha Rao",
@@ -271,12 +276,12 @@ test("the Classroom link selects the account", () => {
 });
 
 describe("§5.4 response handling", () => {
-  test("the timeout is 45 s", () => assert.equal(REQUEST_TIMEOUT_MS, 45000));
+  test("the timeout is 55 s", () => assert.equal(REQUEST_TIMEOUT_MS, 55000));
 
   test("200 → screen 3 with email and course name", () => {
     assert.deepEqual(
-      responseAction({ status: 200, body: { email: "asha.rao@gmail.com", course_name: "Intro to AI" } }),
-      { kind: "success", email: "asha.rao@gmail.com", courseName: "Intro to AI" }
+      responseAction({ status: 200, body: { result: "invited", email: "asha.rao@gmail.com", course_name: "Intro to AI" } }),
+      { kind: "invited", email: "asha.rao@gmail.com", courseName: "Intro to AI" }
     );
   });
 
@@ -346,17 +351,17 @@ describe("spec 02: courseFromQuery", () => {
 describe("spec 02 §5.4: lookupAction", () => {
   const DETAILS = { kind: "details" };
 
-  test("the lookup timeout is 15 s", () => assert.equal(LOOKUP_TIMEOUT_MS, 15000));
+  test("the lookup timeout is 25 s", () => assert.equal(LOOKUP_TIMEOUT_MS, 25000));
 
-  test("200 registered: true → screen 4 with email and course name", () => {
-    const body = { registered: true, email: "asha.rao@gmail.com", course_name: "Foundations for AI" };
+  test("200 invited → screen 4 with email, course name and Join link", () => {
+    const body = { result: "invited", email: "asha.rao@gmail.com", course_name: "Foundations for AI", join_url: JOIN_URL };
     assert.deepEqual(lookupAction({ status: 200, body }), {
-      kind: "registered", email: "asha.rao@gmail.com", courseName: "Foundations for AI",
+      kind: "registered", email: "asha.rao@gmail.com", courseName: "Foundations for AI", joinUrl: JOIN_URL,
     });
   });
 
-  test("200 registered: false → screen 2", () => {
-    assert.deepEqual(lookupAction({ status: 200, body: { registered: false } }), DETAILS);
+  test("200 form → screen 2", () => {
+    assert.deepEqual(lookupAction({ status: 200, body: { result: "form" } }), DETAILS);
   });
 
   test("401 with a JSON body → screen 1 with its message", () => {
@@ -394,16 +399,122 @@ describe("spec 02 §5.4: lookupAction", () => {
   }
 
   for (const [label, body] of [
-    ["registered: true without email", { registered: true, course_name: "Intro to AI" }],
-    ["registered: true without course_name", { registered: true, email: "a@b.co" }],
-    ["registered as a string", { registered: "true", email: "a@b.co", course_name: "Intro to AI" }],
+    ["invited without email", { result: "invited", course_name: "Intro to AI", join_url: JOIN_URL }],
+    ["invited without course_name", { result: "invited", email: "a@b.co", join_url: JOIN_URL }],
+    ["the old registered: true shape", { registered: true, email: "a@b.co", course_name: "Intro to AI" }],
     ["an empty object", {}],
     ["null", null],
     ["an array", []],
-    ["the submit response shape", { email: "a@b.co", course_name: "Intro to AI" }],
+    ["the old submit response shape", { email: "a@b.co", course_name: "Intro to AI" }],
   ]) {
     test(`200 with an unexpected shape (${label}) → screen 2`, () => {
       assert.deepEqual(lookupAction({ status: 200, body }), DETAILS);
     });
+  }
+});
+
+// Spec 03 (03-join-link-fallback-spec.md) §6.4.
+
+describe("spec 03: withAuthuser", () => {
+  test("a URL with a query string gets &authuser", () => {
+    assert.equal(withAuthuser(JOIN_URL, EMAIL), `${JOIN_URL}&authuser=asha.rao%40gmail.com`);
+  });
+  test("a URL without a query string gets ?authuser", () => {
+    assert.equal(
+      withAuthuser("https://classroom.google.com/c/ODc1MzczMDcxNTAy", EMAIL),
+      "https://classroom.google.com/c/ODc1MzczMDcxNTAy?authuser=asha.rao%40gmail.com"
+    );
+  });
+  test("an email with + is encoded", () => {
+    assert.equal(withAuthuser(JOIN_URL, "asha.rao+x@gmail.com"), `${JOIN_URL}&authuser=asha.rao%2Bx%40gmail.com`);
+  });
+});
+
+describe("spec 03 §5.4: responseAction (register)", () => {
+  const GENERIC = { kind: "form", message: GENERIC_ERROR };
+  const ok = (body) => responseAction({ status: 200, body });
+
+  test("200 invited → screen 3", () => {
+    assert.deepEqual(ok({ result: "invited", email: EMAIL, course_name: COURSE }), {
+      kind: "invited", email: EMAIL, courseName: COURSE,
+    });
+  });
+
+  test("200 in_class → screen 5", () => {
+    assert.deepEqual(ok({ result: "in_class", email: EMAIL, course_name: COURSE }), {
+      kind: "in_class", email: EMAIL, courseName: COURSE,
+    });
+  });
+
+  test("200 join_link with a join_url → screen 6", () => {
+    assert.deepEqual(ok({ result: "join_link", email: EMAIL, course_name: COURSE, join_url: JOIN_URL }), {
+      kind: "join_link", email: EMAIL, courseName: COURSE, joinUrl: JOIN_URL,
+    });
+  });
+
+  for (const [label, body] of [
+    ["join_link without join_url", { result: "join_link", email: EMAIL, course_name: COURSE }],
+    ["join_link with a join_url on another host", { result: "join_link", email: EMAIL, course_name: COURSE, join_url: "https://evil.example/c/x" }],
+    ["join_link with an http join_url", { result: "join_link", email: EMAIL, course_name: COURSE, join_url: "http://classroom.google.com/c/x" }],
+    ["join_link with a non-string join_url", { result: "join_link", email: EMAIL, course_name: COURSE, join_url: 1 }],
+    ["a 200 without result", { email: EMAIL, course_name: COURSE }],
+    ["an unknown result", { result: "enrolled", email: EMAIL, course_name: COURSE }],
+    ["form (lookup only)", { result: "form" }],
+    ["in_class without email", { result: "in_class", course_name: COURSE }],
+    ["invited without course_name", { result: "invited", email: EMAIL }],
+    ["a result that is an Object property", { result: "toString", email: EMAIL, course_name: COURSE }],
+    ["null", null],
+  ]) {
+    test(`200 malformed (${label}) → generic error`, () => assert.deepEqual(ok(body), GENERIC));
+  }
+});
+
+describe("spec 03 §5.4: lookupAction", () => {
+  const DETAILS = { kind: "details" };
+  const ok = (body) => lookupAction({ status: 200, body });
+
+  test("200 form → screen 2", () => assert.deepEqual(ok({ result: "form" }), DETAILS));
+
+  test("200 in_class → screen 5", () => {
+    assert.deepEqual(ok({ result: "in_class", email: EMAIL, course_name: COURSE }), {
+      kind: "in_class", email: EMAIL, courseName: COURSE,
+    });
+  });
+
+  test("200 invited with a join_url → screen 4 with its Join line", () => {
+    assert.deepEqual(ok({ result: "invited", email: EMAIL, course_name: COURSE, join_url: JOIN_URL }), {
+      kind: "registered", email: EMAIL, courseName: COURSE, joinUrl: JOIN_URL,
+    });
+  });
+
+  test("200 join_link with a join_url → screen 6", () => {
+    assert.deepEqual(ok({ result: "join_link", email: EMAIL, course_name: COURSE, join_url: JOIN_URL }), {
+      kind: "join_link", email: EMAIL, courseName: COURSE, joinUrl: JOIN_URL,
+    });
+  });
+
+  test("401 → screen 1 with the message", () => {
+    assert.deepEqual(lookupAction({ status: 401, body: undefined }), { kind: "signin", message: EXPIRED_MESSAGE });
+  });
+
+  for (const [label, body] of [
+    ["an unknown result", { result: "enrolled", email: EMAIL, course_name: COURSE }],
+    ["invited without join_url", { result: "invited", email: EMAIL, course_name: COURSE }],
+    ["invited with a join_url on another host", { result: "invited", email: EMAIL, course_name: COURSE, join_url: "https://evil.example/c/x" }],
+    ["join_link without join_url", { result: "join_link", email: EMAIL, course_name: COURSE }],
+    ["join_link with a join_url on another host", { result: "join_link", email: EMAIL, course_name: COURSE, join_url: "https://classroom.google.com.evil.example/" }],
+    ["in_class without email", { result: "in_class", course_name: COURSE }],
+    ["join_link without course_name", { result: "join_link", email: EMAIL, join_url: JOIN_URL }],
+    ["no result", { email: EMAIL, course_name: COURSE }],
+  ]) {
+    test(`200 malformed (${label}) → screen 2, no error`, () => assert.deepEqual(ok(body), DETAILS));
+  }
+
+  for (const [label, result] of [
+    ["503", { status: 503, body: { error: { code: "ENROLLMENT_FAILED", message: "We couldn't…" } } }],
+    ["network error", { failure: "network" }],
+    ["timeout", { failure: "timeout" }],
+  ]) {
+    test(`${label} → screen 2, no error`, () => assert.deepEqual(lookupAction(result), DETAILS));
   }
 });

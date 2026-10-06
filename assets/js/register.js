@@ -2,8 +2,9 @@
  *
  * Spec: self_learning_backend .scratch/kyc-registration/design/
  * 01-registration-spec.md §3 and §7, extended by 02-already-registered-spec.md
- * §3 and §6. The rules, messages and response handling live in
- * register-logic.js; this file only moves between the four screens, talks to
+ * §3 and §6 and 03-join-link-fallback-spec.md §3 and §6. The rules, messages
+ * and response handling live in register-logic.js; this file only moves
+ * between the six screens, talks to
  * Google Identity Services and sends the two requests: the lookup after
  * sign-in, and the registration.
  *
@@ -25,6 +26,7 @@ import {
   responseAction,
   semesterOptions,
   validateForm,
+  withAuthuser,
 } from "/assets/js/register-logic.js";
 
 const GSI_SRC = "https://accounts.google.com/gsi/client";
@@ -46,6 +48,8 @@ const screens = {
   details: document.getElementById("register-details"),
   done: document.getElementById("register-done"),
   registered: document.getElementById("register-registered"),
+  in_class: document.getElementById("register-in-class"),
+  join: document.getElementById("register-join"),
 };
 const googleButton = document.getElementById("register-google-button");
 const form = document.getElementById("register-form");
@@ -101,11 +105,26 @@ function toDone(email, courseName) {
   show("done");
 }
 
-function toRegistered(email, courseName) {
+function toRegistered(email, courseName, joinUrl) {
   setText(screens.registered, "email", email);
   setText(screens.registered, "course", courseName);
   document.getElementById("register-registered-classroom").href = classroomUrl(email);
+  document.getElementById("register-registered-join").href = withAuthuser(joinUrl, email);
   show("registered");
+}
+
+function toInClass(email, courseName) {
+  setText(screens.in_class, "email", email);
+  setText(screens.in_class, "course", courseName);
+  document.getElementById("register-in-class-classroom").href = classroomUrl(email);
+  show("in_class");
+}
+
+function toJoin(email, courseName, joinUrl) {
+  setText(screens.join, "email", email);
+  setText(screens.join, "course", courseName);
+  document.getElementById("register-join-link").href = withAuthuser(joinUrl, email);
+  show("join");
 }
 
 /* --- Google sign-in (§7.2) ------------------------------------------------ */
@@ -125,7 +144,7 @@ function onCredential(response) {
 }
 
 /* Ask whether this account is already registered for the page's course, and
- * pick the next screen from the answer (spec 02 §3, §5.4). The Google button
+ * pick the next screen from the answer (spec 03 §3.1, §5.4). The Google button
  * is hidden meanwhile, so no second sign-in can start and no stale answer can
  * arrive. No text is shown: most lookups return quickly. */
 async function lookUp() {
@@ -133,7 +152,9 @@ async function lookUp() {
   const body = { credential: session.credential, course_key: pageCourse };
   const action = lookupAction(await send(config.lookupUrl, body, LOOKUP_TIMEOUT_MS));
 
-  if (action.kind === "registered") toRegistered(action.email, action.courseName);
+  if (action.kind === "registered") toRegistered(action.email, action.courseName, action.joinUrl);
+  else if (action.kind === "in_class") toInClass(action.email, action.courseName);
+  else if (action.kind === "join_link") toJoin(action.email, action.courseName, action.joinUrl);
   else if (action.kind === "signin") toSignin(action.message);
   else toDetails();
 }
@@ -170,7 +191,7 @@ function loadGoogle() {
   document.head.appendChild(script);
 }
 
-/* "Use a different account", on screens 2 and 4. */
+/* "Use a different account", on screens 2, 4, 5 and 6. */
 function switchAccount() {
   window.google?.accounts?.id?.disableAutoSelect();
   toSignin();
@@ -178,6 +199,8 @@ function switchAccount() {
 
 document.getElementById("register-switch").addEventListener("click", switchAccount);
 document.getElementById("register-registered-switch").addEventListener("click", switchAccount);
+document.getElementById("register-in-class-switch").addEventListener("click", switchAccount);
+document.getElementById("register-join-switch").addEventListener("click", switchAccount);
 
 /* --- Form (§7.3) ---------------------------------------------------------- */
 
@@ -278,7 +301,9 @@ async function onSubmit(event) {
   );
   setBusy(false);
 
-  if (action.kind === "success") toDone(action.email, action.courseName);
+  if (action.kind === "invited") toDone(action.email, action.courseName);
+  else if (action.kind === "in_class") toInClass(action.email, action.courseName);
+  else if (action.kind === "join_link") toJoin(action.email, action.courseName, action.joinUrl);
   else if (action.kind === "signin") toSignin(action.message);
   else if (action.kind === "field") showError(action.field, action.message)?.focus();
   else formMessage.textContent = action.message;
