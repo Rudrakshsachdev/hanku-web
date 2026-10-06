@@ -171,6 +171,7 @@ function errorMessage(body) {
 }
 
 const JOIN_URL_PREFIX = "https://classroom.google.com/";
+const CLASS_URL_PREFIX = "https://classroom.google.com/c/";
 
 // The 200 results each request accepts (spec 03 §5.4): result → [kind, whether
 // it needs a join_url]. Any other result is malformed.
@@ -188,13 +189,21 @@ const LOOKUP_OUTCOMES = {
 /* Read a 200 body against `outcomes`. Returns { kind, email, courseName } plus
  * joinUrl when the result needs one, or null when the body is malformed: an
  * unknown result, no email or course_name, or a needed join_url that is
- * missing or not on classroom.google.com. */
+ * missing or not on classroom.google.com. An in_class also carries classUrl
+ * when class_url is a class page; without one it is still valid and screen 5
+ * falls back to Classroom's home page (spec 03 §5.4). */
 function outcome(body, outcomes) {
   const entry = Object.hasOwn(outcomes, body?.result) ? outcomes[body.result] : null;
   if (!entry) return null;
   if (typeof body.email !== "string" || typeof body.course_name !== "string") return null;
   const [kind, needsJoinUrl] = entry;
   const action = { kind, email: body.email, courseName: body.course_name };
+  if (kind === "in_class") {
+    const classUrl = body.class_url;
+    return typeof classUrl === "string" && classUrl.startsWith(CLASS_URL_PREFIX)
+      ? { ...action, classUrl }
+      : action;
+  }
   if (!needsJoinUrl) return action;
   const joinUrl = body.join_url;
   if (typeof joinUrl !== "string" || !joinUrl.startsWith(JOIN_URL_PREFIX)) return null;
@@ -209,7 +218,7 @@ function outcome(body, outcomes) {
  *
  * Returns one of:
  *   { kind: "invited", email, courseName }            screen 3
- *   { kind: "in_class", email, courseName }           screen 5
+ *   { kind: "in_class", email, courseName, classUrl? } screen 5
  *   { kind: "join_link", email, courseName, joinUrl } screen 6
  *   { kind: "field", field, message }   show under the input; fall back to "form"
  *   { kind: "form", message }           show at the top of the form
@@ -254,7 +263,7 @@ export function responseAction(result) {
  *
  * `result` has the same shape as for responseAction. Returns one of:
  *   { kind: "details" }                                screen 2
- *   { kind: "in_class", email, courseName }            screen 5
+ *   { kind: "in_class", email, courseName, classUrl? }  screen 5
  *   { kind: "registered", email, courseName, joinUrl } screen 4, with its Join line
  *   { kind: "join_link", email, courseName, joinUrl }  screen 6
  *   { kind: "signin", message }                        clear the token, stay on screen 1
