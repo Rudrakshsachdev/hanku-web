@@ -1,8 +1,8 @@
 /* Free registration — pure logic. No DOM access, so `node --test` can load it.
  *
  * Spec: self_learning_backend .scratch/kyc-registration/design/
- * 01-registration-spec.md, extended by 02-already-registered-spec.md. The
- * field names, rules and messages below are the spec 01 §5.1 contract, shared
+ * 01-registration-spec.md, extended by 02-already-registered-spec.md and
+ * 03-join-link-fallback-spec.md. The field names, rules and messages below are the spec 01 §5.1 contract, shared
  * with the backend: change them only together. register.js does the DOM wiring.
  */
 
@@ -24,10 +24,12 @@ export const EXPIRED_MESSAGE = "Your Google sign-in has expired. Please sign in 
 export const GSI_LOAD_ERROR =
   "Google sign-in could not load. Turn off content blockers for this page, or try another browser.";
 
-// The backend's Classroom call alone can take up to 30 s (§7.3).
-export const REQUEST_TIMEOUT_MS = 45000;
-// The lookup only reads; past this the student just gets the form (spec 02 §5.4).
-export const LOOKUP_TIMEOUT_MS = 15000;
+// Token certificates (10 s), the class check (10 s) and the invitation (30 s)
+// make about 50 s, inside nginx's 60 s (spec 03 §4.3).
+export const REQUEST_TIMEOUT_MS = 55000;
+// Token certificates (10 s) and the class check (10 s), plus margin. Past this
+// the student just gets the form (spec 03 §5.4).
+export const LOOKUP_TIMEOUT_MS = 25000;
 // Send the student back to sign-in when the token has less than this left (§7.2).
 export const EXPIRY_MARGIN_S = 60;
 
@@ -150,6 +152,12 @@ export function classroomUrl(email) {
   return "https://classroom.google.com/?authuser=" + encodeURIComponent(email);
 }
 
+/* Opens a course's Join link with the registered account selected (spec 03
+ * §6.1). */
+export function withAuthuser(url, email) {
+  return url + (url.includes("?") ? "&" : "?") + "authuser=" + encodeURIComponent(email);
+}
+
 /* The course key from the page's query string, or null when `course` is
  * missing, empty or not one of the site's courses (spec 02 §3, step 0). */
 export function courseFromQuery(search, courseKeys) {
@@ -162,6 +170,37 @@ function errorMessage(body) {
   return typeof message === "string" && message ? message : null;
 }
 
+const JOIN_URL_PREFIX = "https://classroom.google.com/";
+
+// The 200 results each request accepts (spec 03 §5.4): result → [kind, whether
+// it needs a join_url]. Any other result is malformed.
+const REGISTER_OUTCOMES = {
+  invited: ["invited", false],
+  in_class: ["in_class", false],
+  join_link: ["join_link", true],
+};
+const LOOKUP_OUTCOMES = {
+  in_class: ["in_class", false],
+  invited: ["registered", true],
+  join_link: ["join_link", true],
+};
+
+/* Read a 200 body against `outcomes`. Returns { kind, email, courseName } plus
+ * joinUrl when the result needs one, or null when the body is malformed: an
+ * unknown result, no email or course_name, or a needed join_url that is
+ * missing or not on classroom.google.com. */
+function outcome(body, outcomes) {
+  const entry = Object.hasOwn(outcomes, body?.result) ? outcomes[body.result] : null;
+  if (!entry) return null;
+  if (typeof body.email !== "string" || typeof body.course_name !== "string") return null;
+  const [kind, needsJoinUrl] = entry;
+  const action = { kind, email: body.email, courseName: body.course_name };
+  if (!needsJoinUrl) return action;
+  const joinUrl = body.join_url;
+  if (typeof joinUrl !== "string" || !joinUrl.startsWith(JOIN_URL_PREFIX)) return null;
+  return { ...action, joinUrl };
+}
+
 /* Map a response to what the page does next (§5.4).
  *
  * `result` is one of:
@@ -169,10 +208,14 @@ function errorMessage(body) {
  *   { failure: "network" | "timeout" }
  *
  * Returns one of:
- *   { kind: "success", email, courseName }
+ *   { kind: "invited", email, courseName }            screen 3
+ *   { kind: "in_class", email, courseName }           screen 5
+ *   { kind: "join_link", email, courseName, joinUrl } screen 6
  *   { kind: "field", field, message }   show under the input; fall back to "form"
  *   { kind: "form", message }           show at the top of the form
  *   { kind: "signin", message }         clear the token, back to screen 1
+ *
+ * A malformed 200 (spec 03 §5.4) is the generic error.
  */
 /* A 401 always means the sign-in is no longer good, so it goes back to
  * screen 1 even without a JSON body. Shared by responseAction and
@@ -192,12 +235,7 @@ export function responseAction(result) {
   const { status, body } = result;
   if (body === undefined) return generic;
 
-  if (status === 200) {
-    if (typeof body?.email === "string" && typeof body?.course_name === "string") {
-      return { kind: "success", email: body.email, courseName: body.course_name };
-    }
-    return generic;
-  }
+  if (status === 200) return outcome(body, REGISTER_OUTCOMES) ?? generic;
   if (status === 422) {
     const message = errorMessage(body);
     if (!message) return generic;
@@ -212,24 +250,21 @@ export function responseAction(result) {
   return generic;
 }
 
-/* Map a lookup result to the next screen (spec 02 §5.4).
+/* Map a lookup result to the next screen (spec 03 §5.4).
  *
  * `result` has the same shape as for responseAction. Returns one of:
- *   { kind: "registered", email, courseName }   screen 4
- *   { kind: "details" }                         screen 2
- *   { kind: "signin", message }                 clear the token, stay on screen 1
+ *   { kind: "details" }                                screen 2
+ *   { kind: "in_class", email, courseName }            screen 5
+ *   { kind: "registered", email, courseName, joinUrl } screen 4, with its Join line
+ *   { kind: "join_link", email, courseName, joinUrl }  screen 6
+ *   { kind: "signin", message }                        clear the token, stay on screen 1
  *
- * Anything that is not a 401 or one of the two 200 shapes (an error, a
- * timeout, a non-JSON body) falls back to the form: a repeat submit is
- * idempotent, so a returning student still lands on screen 3. */
+ * Anything else (`result: "form"`, an error, a timeout, a non-JSON body, an
+ * unknown or malformed 200) falls back to the form, with no error shown. */
 export function lookupAction(result) {
   const signin = signinAction(result);
   if (signin) return signin;
 
   const body = result?.status === 200 ? result.body : undefined;
-  if (body?.registered === true
-      && typeof body.email === "string" && typeof body.course_name === "string") {
-    return { kind: "registered", email: body.email, courseName: body.course_name };
-  }
-  return { kind: "details" };
+  return outcome(body, LOOKUP_OUTCOMES) ?? { kind: "details" };
 }
