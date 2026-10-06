@@ -69,10 +69,14 @@ export function semesterOptions(year) {
 
 /* Check the form against §5.1.
  *
- * `raw` holds the form's values as read from the DOM: strings, and a boolean
- * for terms_accepted. `courseKeys` is the site's course list. Returns the
- * errors in form order as [{field, message}], and the request body without the
- * credential, which is only meaningful when there are no errors. */
+ * `raw` holds the form's values as read from the DOM: strings, and booleans
+ * for graduated and terms_accepted. `courseKeys` is the site's course list.
+ * Returns the errors in form order as [{field, message}], and the request body
+ * without the credential, which is only meaningful when there are no errors.
+ *
+ * A graduate skips the year and semester rules, and the body has no
+ * academic_year or semester keys, even if the hidden selects still hold
+ * values (spec 05 §5.1, §6.1). */
 export function validateForm(raw, courseKeys) {
   const errors = [];
   const fail = (field, message) => errors.push({ field, message });
@@ -81,6 +85,7 @@ export function validateForm(raw, courseKeys) {
   const contactNumber = normalisePhone(raw.contact_number);
   const universityName = String(raw.university_name ?? "").trim();
   const degreeProgram = String(raw.degree_program ?? "").trim();
+  const graduated = raw.graduated === true;
   const academicYear = toInteger(raw.academic_year);
   const semester = toInteger(raw.semester);
   const courseKey = String(raw.course_key ?? "");
@@ -92,14 +97,16 @@ export function validateForm(raw, courseKeys) {
   if (!isText(universityName)) fail("university_name", MESSAGES.university_name);
   if (!isText(degreeProgram)) fail("degree_program", MESSAGES.degree_program);
 
-  if (academicYear === 1) fail("academic_year", MESSAGES.academic_year_first);
-  else if (academicYear === null || academicYear < 1 || academicYear > 6) {
-    fail("academic_year", MESSAGES.academic_year);
-  }
+  if (!graduated) {
+    if (academicYear === 1) fail("academic_year", MESSAGES.academic_year_first);
+    else if (academicYear === null || academicYear < 1 || academicYear > 6) {
+      fail("academic_year", MESSAGES.academic_year);
+    }
 
-  if (semester === null || semester < 1 || semester > 12
-      || !semesterOptions(academicYear).includes(semester)) {
-    fail("semester", MESSAGES.semester);
+    if (semester === null || semester < 1 || semester > 12
+        || !semesterOptions(academicYear).includes(semester)) {
+      fail("semester", MESSAGES.semester);
+    }
   }
 
   if (!courseKeys.includes(courseKey)) fail("course_key", MESSAGES.course_key);
@@ -113,8 +120,8 @@ export function validateForm(raw, courseKeys) {
       contact_number: contactNumber,
       university_name: universityName,
       degree_program: degreeProgram,
-      academic_year: academicYear,
-      semester,
+      graduated,
+      ...(graduated ? {} : { academic_year: academicYear, semester }),
       course_key: courseKey,
       terms_version: termsVersion,
       terms_accepted: termsAccepted,
@@ -171,6 +178,7 @@ function errorMessage(body) {
 }
 
 const JOIN_URL_PREFIX = "https://classroom.google.com/";
+const CLASS_URL_PREFIX = "https://classroom.google.com/c/";
 
 // The 200 results each request accepts (spec 03 §5.4): result → [kind, whether
 // it needs a join_url]. Any other result is malformed.
@@ -188,13 +196,21 @@ const LOOKUP_OUTCOMES = {
 /* Read a 200 body against `outcomes`. Returns { kind, email, courseName } plus
  * joinUrl when the result needs one, or null when the body is malformed: an
  * unknown result, no email or course_name, or a needed join_url that is
- * missing or not on classroom.google.com. */
+ * missing or not on classroom.google.com. An in_class also carries classUrl
+ * when class_url is a class page; without one it is still valid and screen 5
+ * falls back to Classroom's home page (spec 03 §5.4). */
 function outcome(body, outcomes) {
   const entry = Object.hasOwn(outcomes, body?.result) ? outcomes[body.result] : null;
   if (!entry) return null;
   if (typeof body.email !== "string" || typeof body.course_name !== "string") return null;
   const [kind, needsJoinUrl] = entry;
   const action = { kind, email: body.email, courseName: body.course_name };
+  if (kind === "in_class") {
+    const classUrl = body.class_url;
+    return typeof classUrl === "string" && classUrl.startsWith(CLASS_URL_PREFIX)
+      ? { ...action, classUrl }
+      : action;
+  }
   if (!needsJoinUrl) return action;
   const joinUrl = body.join_url;
   if (typeof joinUrl !== "string" || !joinUrl.startsWith(JOIN_URL_PREFIX)) return null;
@@ -209,7 +225,7 @@ function outcome(body, outcomes) {
  *
  * Returns one of:
  *   { kind: "invited", email, courseName }            screen 3
- *   { kind: "in_class", email, courseName }           screen 5
+ *   { kind: "in_class", email, courseName, classUrl? } screen 5
  *   { kind: "join_link", email, courseName, joinUrl } screen 6
  *   { kind: "field", field, message }   show under the input; fall back to "form"
  *   { kind: "form", message }           show at the top of the form
@@ -254,7 +270,7 @@ export function responseAction(result) {
  *
  * `result` has the same shape as for responseAction. Returns one of:
  *   { kind: "details" }                                screen 2
- *   { kind: "in_class", email, courseName }            screen 5
+ *   { kind: "in_class", email, courseName, classUrl? }  screen 5
  *   { kind: "registered", email, courseName, joinUrl } screen 4, with its Join line
  *   { kind: "join_link", email, courseName, joinUrl }  screen 6
  *   { kind: "signin", message }                        clear the token, stay on screen 1

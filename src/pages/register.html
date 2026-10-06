@@ -63,7 +63,15 @@ nav: enroll
             <p class="register-error" id="register-degree_program-error"></p>
           </div>
 
-          <div class="form-field">
+          <div class="form-field form-field--full">
+            <label class="register-check">
+              <input id="register-graduated" name="graduated" type="checkbox" aria-describedby="register-graduated-error">
+              <span>I've graduated</span>
+            </label>
+            <p class="register-error" id="register-graduated-error"></p>
+          </div>
+
+          <div class="form-field" id="register-academic_year-field">
             <label class="field-label" for="register-academic_year">Year</label>
             <select id="register-academic_year" name="academic_year" required aria-describedby="register-academic_year-error">
               <option value="">Choose your year</option>
@@ -77,7 +85,7 @@ nav: enroll
             <p class="register-error" id="register-academic_year-error"></p>
           </div>
 
-          <div class="form-field">
+          <div class="form-field" id="register-semester-field">
             <label class="field-label" for="register-semester">Semester</label>
             <select id="register-semester" name="semester" required disabled aria-describedby="register-semester-error">
               <option value="">Choose your year first</option>
@@ -129,7 +137,7 @@ nav: enroll
     <div class="register-screen" id="register-join" hidden>
       <h1 class="register-heading" tabindex="-1">Join your class</h1>
       <p>You&#8217;re registered for <strong data-slot="course"></strong>. Join the class in Google Classroom with <strong data-slot="email"></strong>.</p>
-      <p><a class="btn" id="register-join-link" href="https://classroom.google.com/" target="_blank" rel="noopener">Join <span data-slot="course"></span></a></p>
+      <p><a class="btn" id="register-join-link" href="https://classroom.google.com/" target="_blank" rel="noopener"><span>Join <span data-slot="course"></span></span></a></p>
       <p>Trouble joining? Write to <a href="mailto:info@hanku.com">info@hanku.com</a>.</p>
       <p><button type="button" class="register-link" id="register-join-switch">Use a different account</button></p>
       <p><a href="{{site_url}}/">Back to Hanku</a></p>

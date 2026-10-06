@@ -709,8 +709,14 @@ th { background: var(--grey-100); font-weight: 400; text-transform: capitalize; 
 
 .prose h2 { margin-top: 1.6em; font-size: var(--fs-h3); }
 .prose h2:first-child { margin-top: 0; }
+/* Sub-section headings on policy pages (the Privacy Statement nests to 7.2.6.1). */
+.prose h3 { margin-top: 1.4em; font-size: var(--fs-h4); }
+.prose h4 { margin-top: 1.2em; font-size: var(--fs-h5); }
+.prose h5 { margin-top: 1.2em; font-size: var(--fs-h6); }
 .prose > h1 + p { margin-top: 0; }
 .prose ul { padding-left: 1.2em; }
+/* Policy pages print bare URLs as link text; let them wrap at phone width. */
+.prose a { overflow-wrap: anywhere; }
 
 .display-serif {
   font-family: Georgia, "Times New Roman", serif;
@@ -854,6 +860,7 @@ th { background: var(--grey-100); font-weight: 400; text-transform: capitalize; 
 .form-grid .form-field--full { grid-column: 1 / -1; }
 
 .form-field { display: block; }
+.form-field[hidden] { display: none; }
 .field-label {
   display: block;
   margin: 0 0 6px;
@@ -888,6 +895,14 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--purp
 .radio-group label { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 
 .form-legend { margin: 8px 0 4px; }
+
+/* /opt-out/ request form: checkbox lists inside .prose, with labels long
+   enough to wrap, so the box sits on the first line rather than centred. */
+.opt-out-form { margin-top: 24px; }
+.opt-out-form__group { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
+.opt-out-form .radio-group { padding-left: 0; }
+.opt-out-form .radio-group label { align-items: flex-start; }
+.opt-out-form .radio-group input { flex: none; margin-top: 0.4em; }
 
 /* Dark form variant (home “Students and General Public”) */
 .form--on-dark input,

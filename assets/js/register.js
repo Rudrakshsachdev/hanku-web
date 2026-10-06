@@ -32,7 +32,7 @@ import {
 const GSI_SRC = "https://accounts.google.com/gsi/client";
 const FIELDS = [
   "full_name", "contact_number", "university_name", "degree_program",
-  "academic_year", "semester", "course_key", "terms_accepted",
+  "graduated", "academic_year", "semester", "course_key", "terms_accepted",
 ];
 
 const root = document.getElementById("register");
@@ -58,6 +58,7 @@ const signinMessage = document.getElementById("register-signin-message");
 const formMessage = document.getElementById("register-form-message");
 const yearSelect = form.elements.academic_year;
 const semesterSelect = form.elements.semester;
+const graduatedBox = form.elements.graduated;
 
 // The open courses, key → name, as build.py wrote them into data-courses
 // (spec 04 §5.1). The form has a course select only when there are several.
@@ -93,6 +94,7 @@ function toSignin(message = "") {
 function toDetails() {
   signinMessage.textContent = "";
   setText(screens.details, "email", session.email);
+  applyGraduated();
   show("details");
 }
 
@@ -111,10 +113,12 @@ function toRegistered(email, courseName, joinUrl) {
   show("registered");
 }
 
-function toInClass(email, courseName) {
+function toInClass(email, courseName, classUrl) {
   setText(screens.in_class, "email", email);
   setText(screens.in_class, "course", courseName);
-  document.getElementById("register-in-class-classroom").href = classroomUrl(email);
+  document.getElementById("register-in-class-classroom").href = classUrl
+    ? withAuthuser(classUrl, email)
+    : classroomUrl(email);
   show("in_class");
 }
 
@@ -151,7 +155,7 @@ async function lookUp() {
   const action = lookupAction(await send(config.lookupUrl, body, LOOKUP_TIMEOUT_MS));
 
   if (action.kind === "registered") toRegistered(action.email, action.courseName, action.joinUrl);
-  else if (action.kind === "in_class") toInClass(action.email, action.courseName);
+  else if (action.kind === "in_class") toInClass(action.email, action.courseName, action.classUrl);
   else if (action.kind === "join_link") toJoin(action.email, action.courseName, action.joinUrl);
   else if (action.kind === "signin") toSignin(action.message);
   else toDetails();
@@ -215,6 +219,19 @@ function fillSemesters() {
 
 function errorSlot(field) {
   return document.getElementById(`register-${field}-error`);
+}
+
+/* Hide Year and Semester while "I've graduated" is ticked, and clear their
+ * errors. Their values are kept, so unticking shows them as they were
+ * (spec 05 §3, §6.1). */
+function applyGraduated() {
+  for (const field of ["academic_year", "semester"]) {
+    document.getElementById(`register-${field}-field`).hidden = graduatedBox.checked;
+    if (graduatedBox.checked) {
+      errorSlot(field).textContent = "";
+      form.elements[field].removeAttribute("aria-invalid");
+    }
+  }
 }
 
 function clearErrors() {
@@ -302,7 +319,7 @@ async function onSubmit(event) {
   setBusy(false);
 
   if (action.kind === "invited") toDone(action.email, action.courseName);
-  else if (action.kind === "in_class") toInClass(action.email, action.courseName);
+  else if (action.kind === "in_class") toInClass(action.email, action.courseName, action.classUrl);
   else if (action.kind === "join_link") toJoin(action.email, action.courseName, action.joinUrl);
   else if (action.kind === "signin") toSignin(action.message);
   else if (action.kind === "field") showError(action.field, action.message)?.focus();
@@ -310,6 +327,7 @@ async function onSubmit(event) {
 }
 
 yearSelect.addEventListener("change", fillSemesters);
+graduatedBox.addEventListener("change", applyGraduated);
 form.addEventListener("submit", onSubmit);
 
 /* --- Start ---------------------------------------------------------------- */

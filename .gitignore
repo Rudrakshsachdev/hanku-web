@@ -14,6 +14,7 @@ deployment/.venv/
 /about-us/
 /agents-camp/
 /applied-machine-learning/
+/cookie-policy/
 /corporate-ai-training/
 /enroll-now/
 /foundations-for-ai/
@@ -23,6 +24,7 @@ deployment/.venv/
 /job-seekers/
 /message-received/
 /no-seats-available/
+/opt-out/
 /privacy/
 /register/
 /terms/
