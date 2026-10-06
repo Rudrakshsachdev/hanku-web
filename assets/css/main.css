@@ -846,6 +846,7 @@ th { background: var(--grey-100); font-weight: 400; text-transform: capitalize; 
 .form-grid .form-field--full { grid-column: 1 / -1; }
 
 .form-field { display: block; }
+.form-field[hidden] { display: none; }
 .field-label {
   display: block;
   margin: 0 0 6px;
