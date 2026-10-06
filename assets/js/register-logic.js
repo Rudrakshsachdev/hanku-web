@@ -1,9 +1,9 @@
 /* Free registration — pure logic. No DOM access, so `node --test` can load it.
  *
  * Spec: self_learning_backend .scratch/kyc-registration/design/
- * 01-registration-spec.md. The field names, rules and messages below are the
- * §5.1 contract, shared with the backend: change them only together.
- * register.js does the DOM wiring.
+ * 01-registration-spec.md, extended by 02-already-registered-spec.md. The
+ * field names, rules and messages below are the spec 01 §5.1 contract, shared
+ * with the backend: change them only together. register.js does the DOM wiring.
  */
 
 export const MESSAGES = {
@@ -26,6 +26,8 @@ export const GSI_LOAD_ERROR =
 
 // The backend's Classroom call alone can take up to 30 s (§7.3).
 export const REQUEST_TIMEOUT_MS = 45000;
+// The lookup only reads; past this the student just gets the form (spec 02 §5.4).
+export const LOOKUP_TIMEOUT_MS = 15000;
 // Send the student back to sign-in when the token has less than this left (§7.2).
 export const EXPIRY_MARGIN_S = 60;
 
@@ -148,6 +150,13 @@ export function classroomUrl(email) {
   return "https://classroom.google.com/?authuser=" + encodeURIComponent(email);
 }
 
+/* The course key from the page's query string, or null when `course` is
+ * missing, empty or not one of the site's courses (spec 02 §3, step 0). */
+export function courseFromQuery(search, courseKeys) {
+  const key = new URLSearchParams(search).get("course");
+  return key && courseKeys.includes(key) ? key : null;
+}
+
 function errorMessage(body) {
   const message = body?.error?.message;
   return typeof message === "string" && message ? message : null;
@@ -165,16 +174,22 @@ function errorMessage(body) {
  *   { kind: "form", message }           show at the top of the form
  *   { kind: "signin", message }         clear the token, back to screen 1
  */
+/* A 401 always means the sign-in is no longer good, so it goes back to
+ * screen 1 even without a JSON body. Shared by responseAction and
+ * lookupAction. Returns null for any other result. */
+function signinAction(result) {
+  if (result?.status !== 401) return null;
+  return { kind: "signin", message: errorMessage(result.body) ?? EXPIRED_MESSAGE };
+}
+
 export function responseAction(result) {
   const generic = { kind: "form", message: GENERIC_ERROR };
   if (!result || result.failure) return generic;
 
+  const signin = signinAction(result);
+  if (signin) return signin;
+
   const { status, body } = result;
-  // A 401 always means the sign-in is no longer good, so it goes back to
-  // screen 1 even without a JSON body.
-  if (status === 401) {
-    return { kind: "signin", message: errorMessage(body) ?? EXPIRED_MESSAGE };
-  }
   if (body === undefined) return generic;
 
   if (status === 200) {
@@ -195,4 +210,26 @@ export function responseAction(result) {
     return { kind: "form", message: errorMessage(body) ?? GENERIC_ERROR };
   }
   return generic;
+}
+
+/* Map a lookup result to the next screen (spec 02 §5.4).
+ *
+ * `result` has the same shape as for responseAction. Returns one of:
+ *   { kind: "registered", email, courseName }   screen 4
+ *   { kind: "details" }                         screen 2
+ *   { kind: "signin", message }                 clear the token, stay on screen 1
+ *
+ * Anything that is not a 401 or one of the two 200 shapes (an error, a
+ * timeout, a non-JSON body) falls back to the form: a repeat submit is
+ * idempotent, so a returning student still lands on screen 3. */
+export function lookupAction(result) {
+  const signin = signinAction(result);
+  if (signin) return signin;
+
+  const body = result?.status === 200 ? result.body : undefined;
+  if (body?.registered === true
+      && typeof body.email === "string" && typeof body.course_name === "string") {
+    return { kind: "registered", email: body.email, courseName: body.course_name };
+  }
+  return { kind: "details" };
 }

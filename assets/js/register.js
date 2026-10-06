@@ -1,9 +1,11 @@
 /* Free registration — DOM wiring for /register/.
  *
  * Spec: self_learning_backend .scratch/kyc-registration/design/
- * 01-registration-spec.md §3 and §7. The rules, messages and response handling
- * live in register-logic.js; this file only moves between the three screens,
- * talks to Google Identity Services and sends the one request.
+ * 01-registration-spec.md §3 and §7, extended by 02-already-registered-spec.md
+ * §3 and §6. The rules, messages and response handling live in
+ * register-logic.js; this file only moves between the four screens, talks to
+ * Google Identity Services and sends the two requests: the lookup after
+ * sign-in, and the registration.
  *
  * Everything is held in memory. Nothing goes to localStorage or
  * sessionStorage, so a reload starts again at sign-in (§7.4).
@@ -13,10 +15,13 @@ import {
   EXPIRED_MESSAGE,
   GENERIC_ERROR,
   GSI_LOAD_ERROR,
+  LOOKUP_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
   classroomUrl,
+  courseFromQuery,
   decodeJwtPayload,
   isExpiring,
+  lookupAction,
   responseAction,
   semesterOptions,
   validateForm,
@@ -31,6 +36,7 @@ const FIELDS = [
 const root = document.getElementById("register");
 const config = {
   apiUrl: root.dataset.apiUrl,
+  lookupUrl: root.dataset.lookupUrl,
   clientId: root.dataset.clientId,
   termsVersion: root.dataset.termsVersion,
 };
@@ -39,7 +45,9 @@ const screens = {
   signin: document.getElementById("register-signin"),
   details: document.getElementById("register-details"),
   done: document.getElementById("register-done"),
+  registered: document.getElementById("register-registered"),
 };
+const googleButton = document.getElementById("register-google-button");
 const form = document.getElementById("register-form");
 const submit = form.querySelector(".register-submit");
 const signinMessage = document.getElementById("register-signin-message");
@@ -52,6 +60,10 @@ const courseSelect = form.elements.course_key;
 const courses = new Map(
   [...courseSelect.options].filter((o) => o.value).map((o) => [o.value, o.textContent])
 );
+
+// The course key from ?course, set at start. The lookup always asks about this
+// course, even if the student later changes the select (spec 02 §3).
+let pageCourse = null;
 
 // The signed-in account. `credential` is the raw ID token sent to the backend;
 // the rest is decoded from it for display only.
@@ -68,9 +80,11 @@ function setText(scope, slot, value) {
   for (const el of scope.querySelectorAll(`[data-slot="${slot}"]`)) el.textContent = value;
 }
 
+/* Every way back to screen 1 shows the Google button again (spec 02 §3). */
 function toSignin(message = "") {
   session = null;
   signinMessage.textContent = message;
+  googleButton.hidden = false;
   show("signin");
 }
 
@@ -87,6 +101,13 @@ function toDone(email, courseName) {
   show("done");
 }
 
+function toRegistered(email, courseName) {
+  setText(screens.registered, "email", email);
+  setText(screens.registered, "course", courseName);
+  document.getElementById("register-registered-classroom").href = classroomUrl(email);
+  show("registered");
+}
+
 /* --- Google sign-in (§7.2) ------------------------------------------------ */
 
 function onCredential(response) {
@@ -100,7 +121,21 @@ function onCredential(response) {
     form.elements.full_name.value = payload.name;
   }
   clearErrors();
-  toDetails();
+  lookUp();
+}
+
+/* Ask whether this account is already registered for the page's course, and
+ * pick the next screen from the answer (spec 02 §3, §5.4). The Google button
+ * is hidden meanwhile, so no second sign-in can start and no stale answer can
+ * arrive. No text is shown: most lookups return quickly. */
+async function lookUp() {
+  googleButton.hidden = true;
+  const body = { credential: session.credential, course_key: pageCourse };
+  const action = lookupAction(await send(config.lookupUrl, body, LOOKUP_TIMEOUT_MS));
+
+  if (action.kind === "registered") toRegistered(action.email, action.courseName);
+  else if (action.kind === "signin") toSignin(action.message);
+  else toDetails();
 }
 
 function startGoogle() {
@@ -115,7 +150,7 @@ function startGoogle() {
     ux_mode: "popup",
     auto_select: false,
   });
-  id.renderButton(document.getElementById("register-google-button"), {
+  id.renderButton(googleButton, {
     type: "standard",
     theme: "outline",
     size: "large",
@@ -135,10 +170,14 @@ function loadGoogle() {
   document.head.appendChild(script);
 }
 
-document.getElementById("register-switch").addEventListener("click", () => {
+/* "Use a different account", on screens 2 and 4. */
+function switchAccount() {
   window.google?.accounts?.id?.disableAutoSelect();
   toSignin();
-});
+}
+
+document.getElementById("register-switch").addEventListener("click", switchAccount);
+document.getElementById("register-registered-switch").addEventListener("click", switchAccount);
 
 /* --- Form (§7.3) ---------------------------------------------------------- */
 
@@ -193,11 +232,13 @@ function setBusy(busy) {
   submit.textContent = busy ? "Registering…" : "Register";
 }
 
-async function send(body) {
+/* POST `body` as JSON to `url`, giving up after `timeoutMs`. Used for both the
+ * lookup and the registration. */
+async function send(url, body, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(config.apiUrl, {
+    const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -232,7 +273,9 @@ async function onSubmit(event) {
   }
 
   setBusy(true);
-  const action = responseAction(await send({ credential: session.credential, ...body }));
+  const action = responseAction(
+    await send(config.apiUrl, { credential: session.credential, ...body }, REQUEST_TIMEOUT_MS)
+  );
   setBusy(false);
 
   if (action.kind === "success") toDone(action.email, action.courseName);
@@ -246,11 +289,15 @@ form.addEventListener("submit", onSubmit);
 
 /* --- Start ---------------------------------------------------------------- */
 
-const requested = new URLSearchParams(window.location.search).get("course");
-if (courses.has(requested)) {
+// Step 0 (spec 02 §3): the page always has a known course. Without one, go to
+// the course list. replace() keeps /register/ out of the history, so Back does
+// not loop; Google's script is never loaded.
+pageCourse = courseFromQuery(window.location.search, [...courses.keys()]);
+if (pageCourse === null) {
+  window.location.replace("/enroll-now/");
+} else {
   screens.signin.querySelector(".register-heading").textContent =
-    `Register for ${courses.get(requested)}`;
-  courseSelect.value = requested;
+    `Register for ${courses.get(pageCourse)}`;
+  courseSelect.value = pageCourse;
+  loadGoogle();
 }
-
-loadGoogle();

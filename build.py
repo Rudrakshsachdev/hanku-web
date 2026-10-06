@@ -55,7 +55,7 @@ COURSES = CONFIG["payments"]["courses"]
 ENROLL_PATHS = {course["key"]: "/register/?course=" + course["key"] for course in COURSES}
 
 REGISTRATION = CONFIG["registration"]
-for _key in ("api_url", "google_client_id", "terms_version"):
+for _key in ("api_url", "lookup_url", "google_client_id", "terms_version"):
     if not REGISTRATION.get(_key):
         sys.exit(f"config.yml: registration.{_key} is missing")
 # Must match the backend's rule, or every registration fails with a 422.
@@ -210,6 +210,7 @@ def main():
         body = body.replace("{{site_url}}", SITE_URL)
         for key, value in (
             ("register_api_url", escape(REGISTRATION["api_url"])),
+            ("register_lookup_url", escape(REGISTRATION["lookup_url"])),
             ("register_client_id", escape(REGISTRATION["google_client_id"])),
             ("register_terms_version", escape(REGISTRATION["terms_version"])),
             ("register_course_options", course_options()),
