@@ -244,7 +244,7 @@ function clearErrors() {
 
 /* Show a message under its input, or at the top of the form when no input on
  * the page has that name (§5.4) or the input is hidden, as course_key is with
- * one open course (spec 04 §5.3). Returns the element to focus. */
+ * one open course (spec 04 §5.1, §5.4). Returns the element to focus. */
 function showError(field, message) {
   const visible = FIELDS.includes(field) && form.elements[field].type !== "hidden";
   const slot = visible ? errorSlot(field) : null;

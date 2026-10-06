@@ -3,7 +3,7 @@
 // 01-registration-spec.md): every §5.1 rule and message, phone normalisation,
 // JWT decoding, semester options and the §5.4 response mapping, as extended by
 // 02-already-registered-spec.md §6.4, 03-join-link-fallback-spec.md §6.4 and
-// 04-foundations-only-spec.md §5.4.
+// 04-foundations-only-spec.md §5.5.
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -406,7 +406,7 @@ describe("spec 02: courseFromQuery", () => {
   test("keys are case-sensitive", () => assert.equal(courseFromQuery("?course=Intro-To-AI", COURSES), null));
 });
 
-// Spec 04 (04-foundations-only-spec.md) §5.4: the page passes only the open
+// Spec 04 (04-foundations-only-spec.md) §5.5: the page passes only the open
 // courses, so a closed course's key is treated like an unknown one.
 describe("spec 04: courseFromQuery with only Foundations for AI open", () => {
   const OPEN = ["foundations-for-ai"];

@@ -90,6 +90,14 @@ ENROLL_NOW_URL = (
 ENROLL_BUTTON = re.compile(r'<a class="[^"]*" href="\{\{enroll_url\}\}">Enroll Now</a>')
 COMING_SOON = '<span class="course-soon">Coming soon</span>'
 
+# A closed course's page has no "Need Help Registering?" section (spec 04
+# §3.2): there is nothing to register for there. Its include line is dropped
+# before includes are expanded, so reopening the course brings it back. Only
+# the v1 include matches; the v2 pages are out of scope.
+HELP_INCLUDE = re.compile(
+    r"^[ \t]*\{\{include:\s*partials/help-registering\.html\s*\}\}[ \t]*\n?", re.MULTILINE
+)
+
 
 def register_courses():
     """The open courses as a JSON object of key to name, for the register
@@ -253,6 +261,13 @@ def main():
         meta, body = parse(read(page))
         active = meta.get("nav", "")
 
+        enroll = meta.get("enroll")
+        if enroll and enroll not in COURSE_NAMES:
+            sys.exit(f"{page.name}: unknown enroll key {enroll!r}")
+        closed = bool(enroll) and enroll not in OPEN_COURSES
+        if closed:
+            body = HELP_INCLUDE.sub("", body)
+
         body = expand_includes(body)
         # Page name without the " – Hanku" suffix, for form subject lines.
         page_name = meta.get("title", "Hanku").split(" – ")[0]
@@ -274,15 +289,12 @@ def main():
         ):
             body = body.replace("{{%s}}" % key, value)
 
-        enroll = meta.get("enroll")
         if enroll:
-            if enroll not in COURSE_NAMES:
-                sys.exit(f"{page.name}: unknown enroll key {enroll!r}")
-            if enroll in OPEN_COURSES:
-                body = body.replace("{{enroll_url}}", register_path(enroll))
-            else:
+            if closed:
                 body = ENROLL_BUTTON.sub(COMING_SOON, body)
                 body = body.replace("{{enroll_url}}", "/enroll-now/")
+            else:
+                body = body.replace("{{enroll_url}}", register_path(enroll))
         elif "{{enroll_url}}" in body:
             sys.exit(f"{page.name}: uses {{{{enroll_url}}}} but has no `enroll:` key")
 
@@ -304,7 +316,8 @@ def main():
             ("social_facebook", SOCIAL["facebook"]),
             ("social_instagram", SOCIAL["instagram"]),
             ("social_linkedin", SOCIAL["linkedin"]),
-            # In the header and footer partials and in page bodies (spec 04).
+            # The enroll link (spec 04 §3.1, §5.1): in the header and footer
+            # partials and in page bodies, so it too comes after them.
             ("enroll_now_url", escape(ENROLL_NOW_URL)),
         ):
             html = html.replace("{{%s}}" % key, value)

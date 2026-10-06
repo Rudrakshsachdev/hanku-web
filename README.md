@@ -152,7 +152,8 @@ A course page names its course with `enroll: <key>` in its metadata and
 writes its buttons' link via `{{enroll_url}}`. Today that link is the free
 registration page, `/register/?course=<key>`, for an **open** course (listed in
 `registration.open_courses` in `config.yml`). A closed course's "Enroll Now"
-buttons become "Coming soon" text. `{{enroll_now_url}}` (the header and footer
+buttons become "Coming soon" text, and its "Need Help Registering?" section is
+left out. `{{enroll_now_url}}` (the header and footer
 "Enroll Now") goes to the only open course's registration page, or to
 `/enroll-now/` when several are open. The `/pay/<key>` routes stay live in
 nginx, unlinked.
