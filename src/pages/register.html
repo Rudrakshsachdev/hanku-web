@@ -22,7 +22,8 @@ nav: enroll
     <div class="register-screen" id="register-signin">
       <!-- Set by register.js from ?course (spec 02 §3). -->
       <h1 class="register-heading" tabindex="-1"></h1>
-      <p>Registration is free. Sign in with the Google account you&#8217;ll use for Google Classroom. A personal Gmail account works best; school or work accounts may be blocked by their organisation.</p>
+      <p>Registration is free. Sign in with the Google account you&#8217;ll use for Google Classroom.</p>
+      <p><strong>Use a personal Gmail account.</strong> School, university and work accounts often can&#8217;t join classes in Google Classroom.</p>
       <p class="register-alert" id="register-signin-message" aria-live="polite"></p>
       <div class="register-google" id="register-google-button"></div>
     </div>
@@ -138,6 +139,7 @@ nav: enroll
       <h1 class="register-heading" tabindex="-1">Join your class</h1>
       <p>You&#8217;re registered for <strong data-slot="course"></strong>. Join the class in Google Classroom with <strong data-slot="email"></strong>.</p>
       <p><a class="btn" id="register-join-link" href="https://classroom.google.com/" target="_blank" rel="noopener"><span>Join <span data-slot="course"></span></span></a></p>
+      <p>If Classroom says your account can&#8217;t access this class, your organisation blocks outside classes. Register again with a personal Gmail account.</p>
       <p>Trouble joining? Write to <a href="mailto:info@hanku.com">info@hanku.com</a>.</p>
       <p><button type="button" class="register-link" id="register-join-switch">Use a different account</button></p>
       <p><a href="{{site_url}}/">Back to Hanku</a></p>
