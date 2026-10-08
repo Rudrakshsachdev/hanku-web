@@ -31,8 +31,9 @@ import {
 
 const GSI_SRC = "https://accounts.google.com/gsi/client";
 const FIELDS = [
-  "full_name", "contact_number", "university_name", "degree_program",
-  "graduated", "academic_year", "semester", "course_key", "terms_accepted",
+  "full_name", "contact_number", "university_name", "has_university_email",
+  "university_email", "degree_program", "graduated", "academic_year", "semester",
+  "course_key", "terms_accepted",
 ];
 
 const root = document.getElementById("register");
@@ -59,6 +60,7 @@ const formMessage = document.getElementById("register-form-message");
 const yearSelect = form.elements.academic_year;
 const semesterSelect = form.elements.semester;
 const graduatedBox = form.elements.graduated;
+const universityEmailRadios = form.elements.has_university_email;
 
 // The open courses, key → name, as build.py wrote them into data-courses
 // (spec 04 §5.1). The form has a course select only when there are several.
@@ -95,6 +97,7 @@ function toDetails() {
   signinMessage.textContent = "";
   setText(screens.details, "email", session.email);
   applyGraduated();
+  applyUniversityEmail();
   show("details");
 }
 
@@ -234,11 +237,31 @@ function applyGraduated() {
   }
 }
 
+/* Show the University email field only while Yes is selected. Hiding it
+ * clears its error but keeps its value, so choosing Yes again shows it as it
+ * was (spec 06 §3, §6.2). */
+function applyUniversityEmail() {
+  const hidden = universityEmailRadios.value !== "yes";
+  document.getElementById("register-university_email-field").hidden = hidden;
+  if (hidden) {
+    errorSlot("university_email").textContent = "";
+    form.elements.university_email.removeAttribute("aria-invalid");
+  }
+}
+
+/* The element that carries aria-invalid for a field. For a radio group,
+ * form.elements[name] is a list of radios, so it is the role="radiogroup"
+ * element instead (spec 06 §6.2). */
+function invalidTarget(field) {
+  const control = form.elements[field];
+  return control instanceof RadioNodeList ? document.getElementById(`register-${field}`) : control;
+}
+
 function clearErrors() {
   formMessage.textContent = "";
   for (const field of FIELDS) {
     errorSlot(field).textContent = "";
-    form.elements[field].removeAttribute("aria-invalid");
+    invalidTarget(field).removeAttribute("aria-invalid");
   }
 }
 
@@ -253,8 +276,10 @@ function showError(field, message) {
     return null;
   }
   slot.textContent = message;
-  form.elements[field].setAttribute("aria-invalid", "true");
-  return form.elements[field];
+  invalidTarget(field).setAttribute("aria-invalid", "true");
+  // A radio group is focused on its first radio.
+  const control = form.elements[field];
+  return control instanceof RadioNodeList ? control[0] : control;
 }
 
 function readForm() {
@@ -328,6 +353,7 @@ async function onSubmit(event) {
 
 yearSelect.addEventListener("change", fillSemesters);
 graduatedBox.addEventListener("change", applyGraduated);
+for (const radio of universityEmailRadios) radio.addEventListener("change", applyUniversityEmail);
 form.addEventListener("submit", onSubmit);
 
 /* --- Start ---------------------------------------------------------------- */

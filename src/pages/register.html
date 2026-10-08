@@ -59,6 +59,23 @@ nav: enroll
           </div>
 
           <div class="form-field form-field--full">
+            <span class="field-label" id="register-has_university_email-label">Do you have a university email address?</span>
+            <div role="radiogroup" id="register-has_university_email" aria-labelledby="register-has_university_email-label" aria-describedby="register-has_university_email-error" aria-required="true">
+              <ul class="radio-group">
+                <li><label><input type="radio" name="has_university_email" value="yes"> Yes</label></li>
+                <li><label><input type="radio" name="has_university_email" value="no"> No</label></li>
+              </ul>
+            </div>
+            <p class="register-error" id="register-has_university_email-error"></p>
+          </div>
+
+          <div class="form-field form-field--full" id="register-university_email-field" hidden>
+            <label class="field-label" for="register-university_email">University email</label>
+            <input id="register-university_email" name="university_email" type="email" inputmode="email" autocomplete="off" aria-describedby="register-university_email-error">
+            <p class="register-error" id="register-university_email-error"></p>
+          </div>
+
+          <div class="form-field form-field--full">
             <label class="field-label" for="register-degree_program">Degree program</label>
             <input id="register-degree_program" name="degree_program" type="text" maxlength="500" required aria-describedby="register-degree_program-error">
             <p class="register-error" id="register-degree_program-error"></p>
