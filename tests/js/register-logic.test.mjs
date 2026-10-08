@@ -59,7 +59,6 @@ describe("§5.1 messages are the spec's exact text", () => {
       contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
       university_name: "Enter your university.",
       degree_program: "Enter your degree program.",
-      academic_year_first: "First-year students are not eligible yet.",
       academic_year: "Choose your year.",
       semester: "Choose a semester that matches your year.",
       course_key: "Choose a course.",
@@ -143,29 +142,31 @@ describe("§5.1 validation", () => {
     });
   });
 
-  describe("academic_year: 1–6, and not 1", () => {
-    test("year 1 has its own message", () => {
-      assert.deepEqual(errorsFor({ academic_year: "1", semester: "1" }), [
-        { field: "academic_year", message: MESSAGES.academic_year_first },
-      ]);
-    });
+  describe("academic_year: 1–6", () => {
     for (const year of ["", "0", "7", "abc", "2.5"]) {
       test(`${JSON.stringify(year)} fails with "Choose your year."`, () => {
         const errors = errorsFor({ academic_year: year });
         assert.deepEqual(errors[0], { field: "academic_year", message: MESSAGES.academic_year });
       });
     }
-    for (const year of [2, 3, 4, 5, 6]) {
+    for (const year of [1, 2, 3, 4, 5, 6]) {
       test(`year ${year} passes`, () => {
         assert.deepEqual(errorsFor({ academic_year: String(year), semester: String(2 * year) }), []);
       });
     }
+    test("year 1 with semester 1 sends academic_year 1", () => {
+      const { errors, body } = validateForm({ ...VALID, academic_year: "1", semester: "1" }, COURSES);
+      assert.deepEqual(errors, []);
+      assert.equal(body.academic_year, 1);
+      assert.equal(body.semester, 1);
+    });
   });
 
   describe("semester: 1–12 and 2·year−1 or 2·year", () => {
     const fails = (overrides) => only("semester", MESSAGES.semester, overrides);
     test("empty fails", () => fails({ semester: "" }));
     test("a semester from another year fails", () => fails({ academic_year: "2", semester: "5" }));
+    test("year 1 with semester 3 fails", () => fails({ academic_year: "1", semester: "3" }));
     test("2y−1 passes", () => assert.deepEqual(errorsFor({ academic_year: "3", semester: "5" }), []));
     test("2y passes", () => assert.deepEqual(errorsFor({ academic_year: "3", semester: "6" }), []));
     test("13 fails", () => {
@@ -203,10 +204,6 @@ describe("§5.1 validation", () => {
       assert.deepEqual(errors, []);
       assert.deepEqual(body, GRADUATE_BODY);
       assert.ok(!("academic_year" in body) && !("semester" in body));
-    });
-
-    test("graduated with year 1: no first-year error", () => {
-      assert.deepEqual(errorsFor({ graduated: true, academic_year: "1", semester: "1" }), []);
     });
 
     test("graduated with an invalid semester: no semester error", () => {

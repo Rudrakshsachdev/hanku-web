@@ -11,7 +11,6 @@ export const MESSAGES = {
   contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
   university_name: "Enter your university.",
   degree_program: "Enter your degree program.",
-  academic_year_first: "First-year students are not eligible yet.",
   academic_year: "Choose your year.",
   semester: "Choose a semester that matches your year.",
   course_key: "Choose a course.",
@@ -98,8 +97,7 @@ export function validateForm(raw, courseKeys) {
   if (!isText(degreeProgram)) fail("degree_program", MESSAGES.degree_program);
 
   if (!graduated) {
-    if (academicYear === 1) fail("academic_year", MESSAGES.academic_year_first);
-    else if (academicYear === null || academicYear < 1 || academicYear > 6) {
+    if (academicYear === null || academicYear < 1 || academicYear > 6) {
       fail("academic_year", MESSAGES.academic_year);
     }
 
