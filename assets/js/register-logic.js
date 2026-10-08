@@ -6,10 +6,15 @@
  * with the backend: change them only together. register.js does the DOM wiring.
  */
 
+import isEmail from "./vendor/validator-13.15.35/isEmail.js";
+
 export const MESSAGES = {
   full_name: "Enter your full name.",
   contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
   university_name: "Enter your university.",
+  // Site-only: the backend never sees a missing answer from the site (spec 06 §6.2).
+  has_university_email: "Choose yes or no.",
+  university_email: "Enter your university email address.",
   degree_program: "Enter your degree program.",
   academic_year: "Choose your year.",
   semester: "Choose a semester that matches your year.",
@@ -75,7 +80,11 @@ export function semesterOptions(year) {
  *
  * A graduate skips the year and semester rules, and the body has no
  * academic_year or semester keys, even if the hidden selects still hold
- * values (spec 05 §5.1, §6.1). */
+ * values (spec 05 §5.1, §6.1).
+ *
+ * `raw.has_university_email` is "yes", "no" or "" (nothing chosen). After No
+ * the body has no university_email key, even if the hidden field still holds
+ * a value (spec 06 §6.2). */
 export function validateForm(raw, courseKeys) {
   const errors = [];
   const fail = (field, message) => errors.push({ field, message });
@@ -83,6 +92,9 @@ export function validateForm(raw, courseKeys) {
   const fullName = String(raw.full_name ?? "").trim();
   const contactNumber = normalisePhone(raw.contact_number);
   const universityName = String(raw.university_name ?? "").trim();
+  const universityEmailAnswer = String(raw.has_university_email ?? "");
+  const hasUniversityEmail = universityEmailAnswer === "yes";
+  const universityEmail = String(raw.university_email ?? "").trim().toLowerCase();
   const degreeProgram = String(raw.degree_program ?? "").trim();
   const graduated = raw.graduated === true;
   const academicYear = toInteger(raw.academic_year);
@@ -94,6 +106,11 @@ export function validateForm(raw, courseKeys) {
   if (!isText(fullName)) fail("full_name", MESSAGES.full_name);
   if (!PHONE.test(contactNumber)) fail("contact_number", MESSAGES.contact_number);
   if (!isText(universityName)) fail("university_name", MESSAGES.university_name);
+  if (universityEmailAnswer !== "yes" && universityEmailAnswer !== "no") {
+    fail("has_university_email", MESSAGES.has_university_email);
+  } else if (hasUniversityEmail && !isEmail(universityEmail)) {
+    fail("university_email", MESSAGES.university_email);
+  }
   if (!isText(degreeProgram)) fail("degree_program", MESSAGES.degree_program);
 
   if (!graduated) {
@@ -117,6 +134,8 @@ export function validateForm(raw, courseKeys) {
       full_name: fullName,
       contact_number: contactNumber,
       university_name: universityName,
+      has_university_email: hasUniversityEmail,
+      ...(hasUniversityEmail ? { university_email: universityEmail } : {}),
       degree_program: degreeProgram,
       graduated,
       ...(graduated ? {} : { academic_year: academicYear, semester }),

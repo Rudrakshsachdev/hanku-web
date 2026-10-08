@@ -3,7 +3,8 @@
 // 01-registration-spec.md): every §5.1 rule and message, phone normalisation,
 // JWT decoding, semester options and the §5.4 response mapping, as extended by
 // 02-already-registered-spec.md §6.4, 03-join-link-fallback-spec.md §6.4 and
-// 04-foundations-only-spec.md §5.5.
+// 04-foundations-only-spec.md §5.5, 05-graduated-spec.md §6.4 and
+// 06-university-email-spec.md §6.5.
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -35,6 +36,7 @@ const VALID = {
   full_name: "Asha Rao",
   contact_number: "+91 98765 43210",
   university_name: "Anna University",
+  has_university_email: "no",
   degree_program: "B.Tech Computer Science",
   graduated: false,
   academic_year: "2",
@@ -58,6 +60,8 @@ describe("§5.1 messages are the spec's exact text", () => {
       full_name: "Enter your full name.",
       contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
       university_name: "Enter your university.",
+      has_university_email: "Choose yes or no.",
+      university_email: "Enter your university email address.",
       degree_program: "Enter your degree program.",
       academic_year: "Choose your year.",
       semester: "Choose a semester that matches your year.",
@@ -78,6 +82,7 @@ describe("§5.1 validation", () => {
       full_name: "Asha Rao",
       contact_number: "+919876543210",
       university_name: "Anna University",
+      has_university_email: false,
       degree_program: "B.Tech Computer Science",
       graduated: false,
       academic_year: 2,
@@ -184,6 +189,7 @@ describe("§5.1 validation", () => {
       full_name: "Asha Rao",
       contact_number: "+919876543210",
       university_name: "Anna University",
+      has_university_email: false,
       degree_program: "B.Tech Computer Science",
       graduated: true,
       course_key: "intro-to-ai",
@@ -254,11 +260,68 @@ describe("§5.1 validation", () => {
     });
   });
 
+  describe("spec 06 §6.5: university email", () => {
+    test("nothing chosen fails", () => {
+      only("has_university_email", MESSAGES.has_university_email, { has_university_email: "" });
+    });
+
+    test("a missing answer fails", () => {
+      only("has_university_email", MESSAGES.has_university_email, { has_university_email: undefined });
+    });
+
+    test("an unknown answer fails", () => {
+      only("has_university_email", MESSAGES.has_university_email, { has_university_email: "maybe" });
+    });
+
+    test("yes with a valid address: true and the trimmed, lower-cased address", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, has_university_email: "yes", university_email: "  Asha.Rao@Example.EDU  " }, COURSES
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(body.has_university_email, true);
+      assert.equal(body.university_email, "asha.rao@example.edu");
+    });
+
+    for (const value of ["", "   ", undefined, "asha@", "asha.rao", "@example.edu", "asha rao@example.edu", "Asha <asha@example.edu>"]) {
+      test(`yes with ${JSON.stringify(value)} fails`, () => {
+        only("university_email", MESSAGES.university_email, {
+          has_university_email: "yes", university_email: value,
+        });
+      });
+    }
+
+    test("no with a value still in the hidden field: false and no university_email key", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, has_university_email: "no", university_email: "not an address" }, COURSES
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(body.has_university_email, false);
+      assert.ok(!("university_email" in body));
+    });
+
+    test("the new fields sit after university_name and before degree_program", () => {
+      const { body } = validateForm(
+        { ...VALID, has_university_email: "yes", university_email: "asha.rao@example.edu" }, COURSES
+      );
+      assert.deepEqual(Object.keys(body).slice(2, 6), [
+        "university_name", "has_university_email", "university_email", "degree_program",
+      ]);
+    });
+
+    test("a graduate is asked too", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, graduated: true, has_university_email: "yes", university_email: "asha.rao@example.edu" }, COURSES
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(body.university_email, "asha.rao@example.edu");
+    });
+  });
+
   test("errors come back in form order", () => {
     const { errors } = validateForm({ terms_accepted: false }, COURSES);
     assert.deepEqual(errors.map((e) => e.field), [
-      "full_name", "contact_number", "university_name", "degree_program",
-      "academic_year", "semester", "course_key", "terms_version", "terms_accepted",
+      "full_name", "contact_number", "university_name", "has_university_email",
+      "degree_program", "academic_year", "semester", "course_key", "terms_version", "terms_accepted",
     ]);
   });
 });
