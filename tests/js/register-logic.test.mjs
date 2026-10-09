@@ -38,7 +38,7 @@ const VALID = {
   university_name: "Anna University",
   has_university_email: "no",
   degree_program: "B.Tech Computer Science",
-  graduated: false,
+  graduated: "no",
   academic_year: "2",
   semester: "3",
   course_key: "intro-to-ai",
@@ -63,6 +63,7 @@ describe("§5.1 messages are the spec's exact text", () => {
       has_university_email: "Choose yes or no.",
       university_email: "Enter your university email address.",
       degree_program: "Enter your degree program.",
+      graduated: "Choose yes or no.",
       academic_year: "Choose your year.",
       semester: "Choose a semester that matches your year.",
       course_key: "Choose a course.",
@@ -199,21 +200,21 @@ describe("§5.1 validation", () => {
 
     test("graduated with no year or semester: no errors, neither key in the body", () => {
       const { errors, body } = validateForm(
-        { ...VALID, graduated: true, academic_year: "", semester: "" }, COURSES
+        { ...VALID, graduated: "yes", academic_year: "", semester: "" }, COURSES
       );
       assert.deepEqual(errors, []);
       assert.deepEqual(body, GRADUATE_BODY);
     });
 
     test("graduated with a year and semester still in the hidden selects: neither is sent", () => {
-      const { errors, body } = validateForm({ ...VALID, graduated: true }, COURSES);
+      const { errors, body } = validateForm({ ...VALID, graduated: "yes" }, COURSES);
       assert.deepEqual(errors, []);
       assert.deepEqual(body, GRADUATE_BODY);
       assert.ok(!("academic_year" in body) && !("semester" in body));
     });
 
     test("graduated with an invalid semester: no semester error", () => {
-      assert.deepEqual(errorsFor({ graduated: true, academic_year: "2", semester: "9" }), []);
+      assert.deepEqual(errorsFor({ graduated: "yes", academic_year: "2", semester: "9" }), []);
     });
 
     test("not graduated: graduated false, year and semester in the body", () => {
@@ -229,10 +230,19 @@ describe("§5.1 validation", () => {
       ]);
     });
 
-    test("only the boolean true counts as graduated, like terms_accepted", () => {
-      const { errors, body } = validateForm({ ...VALID, graduated: "true", academic_year: "", semester: "" }, COURSES);
-      assert.equal(body.graduated, false);
-      assert.deepEqual(errors.map((e) => e.field), ["academic_year", "semester"]);
+    test("nothing chosen fails with only the graduated error, not year or semester", () => {
+      only("graduated", MESSAGES.graduated, { graduated: "", academic_year: "", semester: "" });
+    });
+
+    test("only \"yes\" and \"no\" are answers", () => {
+      for (const graduated of [undefined, "true", true, "Yes"]) {
+        only("graduated", MESSAGES.graduated, { graduated });
+      }
+    });
+
+    test("graduated is sent as a boolean", () => {
+      assert.equal(validateForm({ ...VALID, graduated: "yes" }, COURSES).body.graduated, true);
+      assert.equal(validateForm(VALID, COURSES).body.graduated, false);
     });
   });
 
@@ -310,7 +320,7 @@ describe("§5.1 validation", () => {
 
     test("a graduate is asked too", () => {
       const { errors, body } = validateForm(
-        { ...VALID, graduated: true, has_university_email: "yes", university_email: "asha.rao@example.edu" }, COURSES
+        { ...VALID, graduated: "yes", has_university_email: "yes", university_email: "asha.rao@example.edu" }, COURSES
       );
       assert.deepEqual(errors, []);
       assert.equal(body.university_email, "asha.rao@example.edu");
@@ -321,7 +331,7 @@ describe("§5.1 validation", () => {
     const { errors } = validateForm({ terms_accepted: false }, COURSES);
     assert.deepEqual(errors.map((e) => e.field), [
       "full_name", "contact_number", "university_name", "has_university_email",
-      "degree_program", "academic_year", "semester", "course_key", "terms_version", "terms_accepted",
+      "degree_program", "graduated", "course_key", "terms_version", "terms_accepted",
     ]);
   });
 });
