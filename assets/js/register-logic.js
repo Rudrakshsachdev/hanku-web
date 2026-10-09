@@ -16,6 +16,8 @@ export const MESSAGES = {
   has_university_email: "Choose yes or no.",
   university_email: "Enter your university email address.",
   degree_program: "Enter your degree program.",
+  // Site-only, like has_university_email: the backend only ever gets a boolean.
+  graduated: "Choose yes or no.",
   academic_year: "Choose your year.",
   semester: "Choose a semester that matches your year.",
   course_key: "Choose a course.",
@@ -73,14 +75,16 @@ export function semesterOptions(year) {
 
 /* Check the form against §5.1.
  *
- * `raw` holds the form's values as read from the DOM: strings, and booleans
- * for graduated and terms_accepted. `courseKeys` is the site's course list.
+ * `raw` holds the form's values as read from the DOM: strings, and a boolean
+ * for terms_accepted. `courseKeys` is the site's course list.
  * Returns the errors in form order as [{field, message}], and the request body
  * without the credential, which is only meaningful when there are no errors.
  *
- * A graduate skips the year and semester rules, and the body has no
- * academic_year or semester keys, even if the hidden selects still hold
- * values (spec 05 §5.1, §6.1).
+ * `raw.graduated` is "yes", "no" or "" (nothing chosen), and the body sends
+ * it as a boolean. Only after No do the year and semester rules apply; after
+ * Yes the body has no academic_year or semester keys, even if the hidden
+ * selects still hold values (spec 05 §5.1, §6.1). With nothing chosen the
+ * selects are hidden, so only graduated is reported.
  *
  * `raw.has_university_email` is "yes", "no" or "" (nothing chosen). After No
  * the body has no university_email key, even if the hidden field still holds
@@ -96,7 +100,8 @@ export function validateForm(raw, courseKeys) {
   const hasUniversityEmail = universityEmailAnswer === "yes";
   const universityEmail = String(raw.university_email ?? "").trim().toLowerCase();
   const degreeProgram = String(raw.degree_program ?? "").trim();
-  const graduated = raw.graduated === true;
+  const graduatedAnswer = String(raw.graduated ?? "");
+  const graduated = graduatedAnswer === "yes";
   const academicYear = toInteger(raw.academic_year);
   const semester = toInteger(raw.semester);
   const courseKey = String(raw.course_key ?? "");
@@ -113,7 +118,9 @@ export function validateForm(raw, courseKeys) {
   }
   if (!isText(degreeProgram)) fail("degree_program", MESSAGES.degree_program);
 
-  if (!graduated) {
+  if (graduatedAnswer !== "yes" && graduatedAnswer !== "no") {
+    fail("graduated", MESSAGES.graduated);
+  } else if (!graduated) {
     if (academicYear === null || academicYear < 1 || academicYear > 6) {
       fail("academic_year", MESSAGES.academic_year);
     }

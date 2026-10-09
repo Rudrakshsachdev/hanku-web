@@ -59,7 +59,7 @@ const signinMessage = document.getElementById("register-signin-message");
 const formMessage = document.getElementById("register-form-message");
 const yearSelect = form.elements.academic_year;
 const semesterSelect = form.elements.semester;
-const graduatedBox = form.elements.graduated;
+const graduatedRadios = form.elements.graduated;
 const universityEmailRadios = form.elements.has_university_email;
 
 // The open courses, key → name, as build.py wrote them into data-courses
@@ -224,13 +224,14 @@ function errorSlot(field) {
   return document.getElementById(`register-${field}-error`);
 }
 
-/* Hide Year and Semester while "I've graduated" is ticked, and clear their
- * errors. Their values are kept, so unticking shows them as they were
- * (spec 05 §3, §6.1). */
+/* Show Year and Semester only while "Have you graduated?" is No. Hiding them
+ * clears their errors but keeps their values, so choosing No again shows them
+ * as they were (spec 05 §3, §6.1). */
 function applyGraduated() {
+  const hidden = graduatedRadios.value !== "no";
   for (const field of ["academic_year", "semester"]) {
-    document.getElementById(`register-${field}-field`).hidden = graduatedBox.checked;
-    if (graduatedBox.checked) {
+    document.getElementById(`register-${field}-field`).hidden = hidden;
+    if (hidden) {
       errorSlot(field).textContent = "";
       form.elements[field].removeAttribute("aria-invalid");
     }
@@ -352,7 +353,7 @@ async function onSubmit(event) {
 }
 
 yearSelect.addEventListener("change", fillSemesters);
-graduatedBox.addEventListener("change", applyGraduated);
+for (const radio of graduatedRadios) radio.addEventListener("change", applyGraduated);
 for (const radio of universityEmailRadios) radio.addEventListener("change", applyUniversityEmail);
 form.addEventListener("submit", onSubmit);
 
