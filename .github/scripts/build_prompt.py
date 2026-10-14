@@ -83,6 +83,12 @@ def implement_steps(issue_number):
    decline"). Implement exactly what the request asks, and no more. Edit
    sources under `src/`, `assets/` or `config.yml` only; never edit generated
    HTML. Match the surrounding code's style.
+   Change only the text or image the request points at. A page's `title:`
+   front matter (the browser tab and search title), meta descriptions, nav
+   labels and other headings stay as they are unless the request names
+   them, even when they repeat the old wording. If one looks like it should
+   match, leave it and say so in the PR body's assumptions for Julian; it
+   is not a requester assumption.
 2. Run `make build` and confirm it exits cleanly. The generated HTML is
    git-ignored: never commit it. Never run `make deploy`, `make check`,
    `make site` or any Ansible target: this runner has no access to the server.
