@@ -1,0 +1,118 @@
+name: Bridge health
+
+# Hourly check that the Linear -> GitHub bridge on hank can still receive work:
+# GET https://hank.hanku.com/linear-webhook must answer 405 (nginx only proxies
+# that path; GET isn't a webhook, so 405 = bridge up). Anything else, after one
+# retry 30 s later, opens (or comments on) the GitHub issue `bridge-alert:
+# bridge-down` assigned to Julian; when the check passes again, the open issue
+# gets "recovered at <time>" and is closed.
+#
+# There's no "Linear webhook still enabled" check: listing webhooks needs an
+# admin role, which the Hanku Bridge app token (actor=app) can't hold. See the
+# bridge README, "Health check".
+#
+# Test by hand: Actions -> Bridge health -> Run workflow, simulate=bridge-down.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      simulate:
+        description: "Pretend the bridge is down (for testing the alert)"
+        type: choice
+        options: [none, bridge-down]
+        default: none
+
+# One run at a time, so two runs never open two alert issues.
+concurrency:
+  group: bridge-health
+  cancel-in-progress: false
+
+permissions:
+  issues: write
+
+env:
+  WEBHOOK_URL: https://hank.hanku.com/linear-webhook
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the bridge is reachable
+        id: bridge
+        env:
+          SIMULATE: ${{ inputs.simulate || 'none' }}
+        run: |
+          if [ "$SIMULATE" = bridge-down ]; then
+            echo "Simulated outage (simulate=bridge-down); not contacting the bridge."
+            echo "result=fail" >> "$GITHUB_OUTPUT"
+            echo "message=Simulated outage (workflow_dispatch simulate=bridge-down)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          probe() { curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$WEBHOOK_URL" || true; }
+          code=$(probe)
+          if [ "$code" != 405 ]; then
+            echo "Got HTTP $code; retrying once in 30 s."
+            sleep 30
+            code=$(probe)
+          fi
+          echo "GET $WEBHOOK_URL -> $code (405 = up)"
+          if [ "$code" = 405 ]; then
+            echo "result=pass" >> "$GITHUB_OUTPUT"
+          else
+            [ "$code" = 000 ] && code="no answer (timeout or connection error)" || code="HTTP $code"
+            echo "result=fail" >> "$GITHUB_OUTPUT"
+            echo "message=GET $WEBHOOK_URL gave $code twice, 30 s apart (expected 405)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open, update or close the alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRIDGE_RESULT: ${{ steps.bridge.outputs.result }}
+          BRIDGE_MESSAGE: ${{ steps.bridge.outputs.message }}
+        run: |
+          set -euo pipefail
+          now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+          # The open issue for a kind, or nothing. The label-filtered list can lag
+          # by a few seconds, so each candidate is confirmed with a direct GET.
+          open_issue() {
+            local title="bridge-alert: $1" n
+            for n in $(gh api "repos/$GH_REPO/issues?state=open&labels=bridge-alert&per_page=100" \
+                --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number"); do
+              if [ "$(gh api "repos/$GH_REPO/issues/$n" --jq '"\(.state) \(.title)"')" = "open $title" ]; then
+                echo "$n"; return
+              fi
+            done
+          }
+
+          # result: pass | fail
+          handle() {
+            local kind=$1 result=$2 message=$3 n line
+            n=$(open_issue "$kind")
+            if [ "$result" = fail ]; then
+              line="$(now) · — · $message · $RUN_URL"
+              if [ -n "$n" ]; then
+                gh issue comment "$n" --body "$line" >/dev/null
+                echo "$kind: failing; commented on #$n"
+              else
+                gh label create bridge-alert --color d73a4a 2>/dev/null || true
+                url=$(gh issue create --title "bridge-alert: $kind" --label bridge-alert --assignee julian1111111 \
+                  --body "$line"$'\n\n'"Raised by the bridge-health workflow. Repeats are added as comments; the workflow closes this issue once the check passes again.")
+                echo "$kind: failing; opened $url"
+              fi
+            elif [ "$result" = pass ]; then
+              if [ -n "$n" ]; then
+                gh issue close "$n" --comment "recovered at $(now)" >/dev/null
+                echo "$kind: passing; closed #$n"
+              else
+                echo "$kind: passing"
+              fi
+            fi
+          }
+
+          handle bridge-down "$BRIDGE_RESULT" "$BRIDGE_MESSAGE"
