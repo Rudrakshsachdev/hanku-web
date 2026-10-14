@@ -135,6 +135,28 @@ Narrower targets for everyday work:
 ordering and the guard rails, is in
 [deployment/README.md](deployment/README.md).
 
+## Reviewing teammate requests
+
+Salespeople ask for website changes through the "Website change request" form
+in Linear. The bridge turns each request into a GitHub issue here, and Claude
+opens a PR for it (`[HAN-123] …`, prefixed `⚠` for a sensitive change). Claude
+posts the change, with before/after screenshots, as a comment on the Linear
+request, and the requester can 👍 it or reply.
+
+- **Before merging,** open the Linear request and check for a 👍 or replies.
+  When Claude has revised the PR after a reply, the request has an "Updated
+  after your reply:" comment and the PR has new commits on the same branch.
+- **Merge, then run `make deploy` in the same sitting,** so a request marked
+  Done in Linear is live on the site.
+- **If you close a PR without a replacement,** move the Linear request to
+  **Canceled** and add a one-line comment telling the requester why.
+- **To fix a PR yourself,** edit the branch by hand or run Claude Code locally
+  on it. There is no `@claude` trigger on PRs.
+- **Alerts** arrive here as issues titled `bridge-alert: <kind>`, assigned to
+  you. Closing an error alert (`token-mint`, `bridge-error`,
+  `workflow-failed`) is your acknowledgment. The health workflow closes
+  `bridge-down` and `webhook-disabled` itself once they recover.
+
 ## Enrollment links
 
 The "Enroll Now" buttons point at paths on our own site, not at a payment

@@ -19,8 +19,9 @@ is the short version for making changes safely.
 
 - Edit sources under `src/`, `assets/`, or `config.yml`. **Never hand-edit the
   generated HTML** — it is overwritten by `build.py`.
-- After changing anything under `src/` or `config.yml`, run `make build` and
-  commit the regenerated HTML alongside the source change.
+- After changing anything under `src/` or `config.yml`, run `make build` to
+  check it builds. The generated HTML is git-ignored (since 64b8311); never
+  commit it.
 - `build.py` is stdlib + PyYAML only. No build toolchain, no npm.
 - `config.yml`: a course's `default` payment link must always be the
   higher-priced (non-India) one — every geolocation failure lands there.
@@ -47,3 +48,7 @@ implement one and open a PR:
   to In Review on open, and closes it when the PR merges.
 - CI runs `make build` only. The human reviews, runs `make check` then
   `make deploy` locally, and merges — which closes the Linear issue.
+
+Requests from salespeople (form issues with `####` headings) follow
+`docs/teammate-requests.md`: how to find the target, when to decline, sensitive
+areas, brand voice and image handling. Read it before starting on one.
