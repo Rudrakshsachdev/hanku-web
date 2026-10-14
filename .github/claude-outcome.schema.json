@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "required": ["outcome"],
+  "properties": {
+    "outcome": { "enum": ["pr", "declined", "no_change"] },
+    "requester_summary": { "type": ["string", "null"], "description": "1–2 plain-English sentences, no file paths. Required when outcome = pr." },
+    "requester_reason": { "type": ["string", "null"], "description": "Declined only: plain English, says what to fill in or reply differently." },
+    "requester_assumptions": { "type": "array", "maxItems": 3, "items": { "type": "string" }, "description": "Plain English, no file paths." },
+    "sensitive": { "type": ["string", "null"], "description": "The sensitive area (e.g. 'pricing'), or null." },
+    "pages": { "type": "array", "items": { "type": "string" }, "description": "URL paths of pages the change affects, e.g. /about-us/." }
+  }
+}

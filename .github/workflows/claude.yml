@@ -4,14 +4,29 @@ name: Claude implementation
 # titled "[HAN-123] ..." and applies the `claude` label. That label event
 # starts this job, which implements the change and opens a pull request.
 #
+# Flow of the `implement` job:
+#   1. Prepare request images (.github/scripts/prepare_images.py): download
+#      the request's uploads (URLs signed by the bridge) to $RUNNER_TEMP and
+#      write a manifest. No secret.
+#   2. Build prompt (.github/scripts/build_prompt.py): fixed instructions, the
+#      request fenced as untrusted data with a per-run nonce, and the manifest.
+#      Claude follows docs/teammate-requests.md.
+#   3. Claude opens a PR or declines (a comment on this issue), and returns a
+#      structured outcome (.github/claude-outcome.schema.json) in
+#      steps.claude.outputs.structured_output.
+#   4. Reporting back to Linear follows the Claude step (ticket 04).
+#
 # The PR title and body carry the Linear identifier (HAN-123), so Linear's
 # GitHub integration links the PR to the issue, moves it to In Review on open,
 # and closes it when the PR merges (after you run `make deploy` locally).
 #
 # Setup (one time):
 #   - Install the Claude GitHub App on Hanku-Inc/hanku-web (`/install-github-app`).
-#   - Add the repo secret ANTHROPIC_API_KEY (Settings -> Secrets and variables
-#     -> Actions).
+#   - Repo secrets (Settings -> Secrets and variables -> Actions):
+#     CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`), plus Hanku Bridge's
+#     Linear client id and secret (only the reporting steps after Claude may
+#     use them; their names appear nowhere else in this file, so a grep shows
+#     exactly where they're used). ANTHROPIC_API_KEY is stale and unused.
 # CI deliberately does NOT run `make check` / `make deploy`: those SSH into prod
 # and their key stays off GitHub. You run the real `make check` and `make deploy`
 # locally when you review.
@@ -39,13 +54,39 @@ jobs:
         with:
           fetch-depth: 0 # full history so Claude can branch cleanly
 
-      # build.py imports PyYAML; nothing else is needed to run `make build`.
+      # build.py imports PyYAML. Pillow fits site images (Claude uses it too);
+      # pillow-heif lets Pillow open the HEIC photos phones upload.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - run: pip install "PyYAML>=6.0"
+      - run: pip install "PyYAML>=6.0" Pillow pillow-heif
 
-      - uses: anthropics/claude-code-action@v1
+      # Download the request's uploads to $RUNNER_TEMP (outside the checkout):
+      # upright, EXIF-stripped, HEIC/WebP -> JPEG, <= 2400 px. The bridge has
+      # already signed the URLs, so this step holds no secret. The body is
+      # read from env, never interpolated into the script.
+      - name: Prepare request images
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python3 .github/scripts/prepare_images.py "$RUNNER_TEMP/request-images"
+
+      # The request is fenced as untrusted data inside a fixed prompt.
+      - name: Build prompt
+        id: prompt
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: >-
+          python3 .github/scripts/build_prompt.py --mode implement
+          --manifest "$RUNNER_TEMP/request-images/manifest.txt"
+          --out "$RUNNER_TEMP/prompt.md"
+
+      # Env rule: this step gets only what the action needs (its inputs). No
+      # Linear secret is ever in this step or any step before it.
+      - name: Claude
+        id: claude
+        uses: anthropics/claude-code-action@v1
         with:
           # Authenticate with a Claude subscription token (from `claude setup-token`),
           # not a pay-as-you-go API key.
@@ -57,49 +98,24 @@ jobs:
           # bypassPermissions: run headlessly with no approval prompts, so Claude
           # can edit files, run `make build`, and push a branch / open the PR.
           # Without it the action's default mode denies every tool (no human to
-          # approve), so nothing is committed. Safe here: trusted first-party
-          # repo, fixed prompt scoped to the issue.
-          claude_args: "--max-turns 40 --model claude-opus-5-5 --permission-mode bypassPermissions"
-          prompt: |
-            You are implementing a change in the `hanku-web` repository and
-            opening a pull request. This repo is a static marketing site:
-            page bodies live in `src/pages/`, shared fragments in
-            `src/partials/`, styles in `assets/css/main.css`, scripts in
-            `assets/js/main.js`. `build.py` assembles `src/` into the generated
-            HTML that gets deployed. All configuration is in `config.yml`.
-            Read `README.md` and `CLAUDE.md` before starting.
+          # approve), so nothing is committed. The request itself is fenced as
+          # untrusted data in the prompt.
+          # --add-dir lets Claude read the prepared images outside the checkout.
+          # --json-schema makes Claude return the outcome that ticket 04 reports
+          # (steps.claude.outputs.structured_output).
+          claude_args: >-
+            --max-turns 60 --model claude-opus-5-5
+            --permission-mode bypassPermissions
+            --add-dir ${{ runner.temp }}/request-images
+            ${{ steps.prompt.outputs.schema_arg }}
+          show_full_output: true
+          prompt: ${{ steps.prompt.outputs.prompt }}
 
-            The work to do is described in this GitHub issue:
-
-            Title: ${{ github.event.issue.title }}
-
-            Body:
-            ${{ github.event.issue.body }}
-
-            Do this:
-            1. Implement exactly what the issue asks, and no more. Edit sources
-               under `src/`, `assets/`, or `config.yml` — never edit generated
-               HTML by hand. Match the surrounding code's style.
-            2. After editing anything under `src/` or `config.yml`, run
-               `make build` to regenerate the pages, and commit the regenerated
-               HTML together with the sources.
-            3. Run `make build` once more and confirm it exits cleanly with no
-               errors. Do NOT run `make deploy`, `make check`, `make site`, or
-               any Ansible target — this runner has no access to the server and
-               those will fail. The human runs deploy locally.
-            4. The issue title begins with the Linear identifier in the form
-               `[HAN-123]`. Extract that identifier (e.g. HAN-123).
-            5. Open a pull request:
-               - Branch name: `claude/han-123-short-slug` (lower-case the
-                 identifier, add a short kebab-case slug of the change).
-               - PR title: `[HAN-123] <concise summary>` — keep the identifier.
-               - PR body: one short paragraph on what changed and why, then a
-                 line `Linear: HAN-123` and a line `Closes #${{ github.event.issue.number }}`.
-                 The `HAN-123` reference is what links the PR back to Linear, so
-                 it must appear verbatim.
-            6. If the issue is unclear or you cannot safely implement it, do not
-               force a change: open no PR, and instead leave a comment on the
-               issue explaining what's blocking you.
+      - name: Show Claude's outcome
+        if: always() && steps.claude.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.claude.outputs.structured_output }}
+        run: 'echo "structured_output: ${OUTCOME:-<none>}"'
 
       # Notify the maintainer: request their review (and assign them) on the PR
       # Claude just opened, so they know to verify + deploy. Runs in-band right
