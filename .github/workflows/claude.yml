@@ -14,7 +14,17 @@ name: Claude implementation
 #   3. Claude opens a PR or declines (a comment on this issue), and returns a
 #      structured outcome (.github/claude-outcome.schema.json) in
 #      steps.claude.outputs.structured_output.
-#   4. Reporting back to Linear follows the Claude step (ticket 04).
+#
+# Then the `report` job (.github/scripts/report_to_linear.py), on a fresh
+# runner: Claude ran with a shell and bypassPermissions, so nothing it may
+# have left on its runner gets near a secret. It finds the PR (the open PR on
+# claude/han-<n>-* whose body says "Closes #<issue>"), closes it if it changes
+# anything outside src/, assets/ and config.yml (the path guard), takes
+# before/after screenshots with no secret in reach, then mints a Hanku Bridge
+# Linear token and reports in Linear: the change with its screenshots, a
+# decline, or "needs Julian". Any failure or cancellation also posts "needs
+# Julian" and opens a `bridge-alert: workflow-failed` issue. The token is
+# revoked at the end.
 #
 # The PR title and body carry the Linear identifier (HAN-123), so Linear's
 # GitHub integration links the PR to the issue, moves it to In Review on open,
@@ -24,9 +34,10 @@ name: Claude implementation
 #   - Install the Claude GitHub App on Hanku-Inc/hanku-web (`/install-github-app`).
 #   - Repo secrets (Settings -> Secrets and variables -> Actions):
 #     CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`), plus Hanku Bridge's
-#     Linear client id and secret (only the reporting steps after Claude may
-#     use them; their names appear nowhere else in this file, so a grep shows
-#     exactly where they're used). ANTHROPIC_API_KEY is stale and unused.
+#     Linear client id and secret (only the report job's mint, failure and
+#     revoke steps use them; their names appear nowhere else in this file, so
+#     a grep shows exactly where they're used). ANTHROPIC_API_KEY is stale and
+#     unused.
 # CI deliberately does NOT run `make check` / `make deploy`: those SSH into prod
 # and their key stays off GitHub. You run the real `make check` and `make deploy`
 # locally when you review.
@@ -44,6 +55,8 @@ jobs:
   implement:
     if: github.event.label.name == 'claude'
     runs-on: ubuntu-latest
+    outputs:
+      outcome: ${{ steps.claude.outputs.structured_output }}
     permissions:
       contents: write # push the implementation branch
       pull-requests: write # open the PR
@@ -117,23 +130,132 @@ jobs:
           OUTCOME: ${{ steps.claude.outputs.structured_output }}
         run: 'echo "structured_output: ${OUTCOME:-<none>}"'
 
-      # Notify the maintainer: request their review (and assign them) on the PR
-      # Claude just opened, so they know to verify + deploy. Runs in-band right
-      # after the PR is created, so it doesn't depend on a separate event firing.
-      - name: Request maintainer review on the opened PR
-        if: success()
+  # Reporting to Linear (ticket 04). A separate job, so it runs on a fresh
+  # runner with a clean checkout of this commit: the Linear secrets never share
+  # a machine with Claude. always(): it reports a failed or cancelled run too.
+  report:
+    needs: implement
+    if: always() && github.event.label.name == 'claude'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # fetch the PR head
+      pull-requests: write # close a PR that fails the path guard; request review
+      issues: write # label and comment on PRs; open bridge-alert issues
+    env:
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      # No persisted credentials: the page builds below can read any file.
+      - uses: actions/checkout@v4
+        if: always()
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the PR and run the path guard
+        id: pr
+        if: needs.implement.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/report_to_linear.py find-pr --out "$RUNNER_TEMP/report/pr.json"
+
+      # Screenshots fail soft: any error here (install, build, server, browser)
+      # becomes "Screenshots couldn't be made" in Linear, never a failed run.
+      - uses: actions/setup-python@v5
+        if: steps.pr.outputs.shoot == 'true'
+        continue-on-error: true
+        with:
+          python-version: "3.x"
+      - name: Install Playwright
+        if: steps.pr.outputs.shoot == 'true'
+        continue-on-error: true
+        run: |
+          pip install "PyYAML>=6.0" playwright
+          python3 -m playwright install --only-shell --with-deps chromium
+
+      # No secret in this step's env: it builds and serves the PR's pages.
+      - name: Take screenshots
+        if: steps.pr.outputs.shoot == 'true'
+        continue-on-error: true
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          OUTCOME: ${{ needs.implement.outputs.outcome }}
+        run: >-
+          python3 .github/scripts/report_to_linear.py shoot
+          --pr "$RUNNER_TEMP/report/pr.json" --out "$RUNNER_TEMP/report/screenshots"
+
+      - name: Keep the screenshots for Julian
+        if: steps.pr.outputs.shoot == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ github.event.issue.number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/report/screenshots/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # A failed mint warns and raises `bridge-alert: workflow-failed`; the
+      # report is then skipped. The token goes to a mode-600 file, not an output.
+      - name: Mint Linear token
+        id: mint
+        if: needs.implement.result == 'success'
+        env:
+          LINEAR_CLIENT_ID: ${{ secrets.LINEAR_CLIENT_ID }}
+          LINEAR_CLIENT_SECRET: ${{ secrets.LINEAR_CLIENT_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/report_to_linear.py mint --out "$RUNNER_TEMP/linear-token"
+
+      - name: Report to Linear
+        if: steps.mint.outputs.minted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ needs.implement.outputs.outcome }}
+        run: >-
+          python3 .github/scripts/report_to_linear.py report --mode implement
+          --token-file "$RUNNER_TEMP/linear-token" --pr "$RUNNER_TEMP/report/pr.json"
+          --shots "$RUNNER_TEMP/report/screenshots"
+
+      # Request Julian's review on the request's PR (contracts.md "PR lookup",
+      # found above), unless the path guard closed it.
+      - name: Request maintainer review
+        if: >-
+          !cancelled() && steps.pr.outputs.pr_number != '' && steps.pr.outputs.guard == 'passed'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          PR: ${{ steps.pr.outputs.pr_number }}
         run: |
-          num=$(gh pr list --repo "$REPO" --state open --json number,headRefName \
-            --jq 'map(select(.headRefName | startswith("claude/"))) | sort_by(.number) | last | .number // empty')
-          if [ -z "$num" ]; then
-            echo "No claude/* PR found — Claude may have declined to open one. Nothing to notify."
-            exit 0
-          fi
-          gh pr edit "$num" --repo "$REPO" --add-reviewer julian1111111 \
-            && echo "Requested review from julian1111111 on PR #$num" \
-            || echo "::warning::could not request review on PR #$num"
-          gh pr edit "$num" --repo "$REPO" --add-assignee julian1111111 \
-            || echo "::warning::could not assign PR #$num"
+          gh pr edit "$PR" --repo "$REPO" --add-reviewer julian1111111 \
+            && echo "Requested review from julian1111111 on PR #$PR" \
+            || echo "::warning::could not request review on PR #$PR"
+          gh pr edit "$PR" --repo "$REPO" --add-assignee julian1111111 \
+            || echo "::warning::could not assign PR #$PR"
+
+      # Claude's run failed or was cancelled (including "--json-schema was
+      # provided but Claude did not return structured_output"), or a step here
+      # failed. Mints its own token (the mint above may not have run), posts C5
+      # and assigns Julian, and raises `bridge-alert: workflow-failed`.
+      - name: Needs Julian on failure
+        if: failure() || cancelled() || needs.implement.result != 'success'
+        env:
+          LINEAR_CLIENT_ID: ${{ secrets.LINEAR_CLIENT_ID }}
+          LINEAR_CLIENT_SECRET: ${{ secrets.LINEAR_CLIENT_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          IMPLEMENT_RESULT: ${{ needs.implement.result }}
+          JOB_STATUS: ${{ job.status }}
+        run: >-
+          python3 .github/scripts/report_to_linear.py needs-julian
+          --token-file "$RUNNER_TEMP/linear-token-failure"
+
+      - name: Revoke Linear token
+        if: always()
+        env:
+          LINEAR_CLIENT_ID: ${{ secrets.LINEAR_CLIENT_ID }}
+          LINEAR_CLIENT_SECRET: ${{ secrets.LINEAR_CLIENT_SECRET }}
+        run: >-
+          python3 .github/scripts/report_to_linear.py revoke
+          "$RUNNER_TEMP/linear-token" "$RUNNER_TEMP/linear-token-failure"
