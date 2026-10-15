@@ -26,6 +26,15 @@ name: Claude implementation
 # Julian" and opens a `bridge-alert: workflow-failed` issue. The token is
 # revoked at the end.
 #
+# Revisions (the `revise` job): when the requester replies to a Hanku Bridge
+# comment in Linear, the bridge re-signs this issue's body and posts a comment
+# starting `<!-- revision-request -->` holding the replies. That comment starts
+# `revise`: it checks out the open PR's branch, Claude applies the reply on top
+# and pushes, and the same `report` job (in revise mode) posts "Updated after
+# your reply" with fresh screenshots, a decline, nothing (for a reply that asks
+# for nothing), or "already published or closed" when there's no open PR. The
+# scripts come from main, never from the PR branch.
+#
 # The PR title and body carry the Linear identifier (HAN-123), so Linear's
 # GitHub integration links the PR to the issue, moves it to In Review on open,
 # and closes it when the PR merges (after you run `make deploy` locally).
@@ -45,15 +54,21 @@ name: Claude implementation
 on:
   issues:
     types: [labeled]
+  issue_comment:
+    types: [created]
 
-# Don't start a second run if the label is re-applied while one is in flight.
+# One run per issue at a time, for both events (an issue_comment event carries
+# the issue too). queue: max keeps every waiting run: with the default
+# (single), a third event would cancel the pending second one, e.g. a reply
+# sent while a revision runs. Comments that start no job still queue, briefly.
 concurrency:
   group: claude-issue-${{ github.event.issue.number }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   implement:
-    if: github.event.label.name == 'claude'
+    if: github.event_name == 'issues' && github.event.label.name == 'claude'
     runs-on: ubuntu-latest
     outputs:
       outcome: ${{ steps.claude.outputs.structured_output }}
@@ -130,12 +145,123 @@ jobs:
           OUTCOME: ${{ steps.claude.outputs.structured_output }}
         run: 'echo "structured_output: ${OUTCOME:-<none>}"'
 
+  # A revision (ticket 07). Only the bridge's revision-request comments on a
+  # request issue start it: comments on PRs, bridge-alert issues and anything
+  # else skip the job (the run shows as skipped, not failed).
+  revise:
+    if: >-
+      github.event_name == 'issue_comment'
+      && github.event.comment.user.login == 'hanku-web-linear-bridge[bot]'
+      && !github.event.issue.pull_request
+      && startsWith(github.event.issue.title, '[HAN-')
+      && contains(github.event.comment.body, '<!-- revision-request -->')
+    runs-on: ubuntu-latest
+    outputs:
+      outcome: ${{ steps.claude.outputs.structured_output }}
+      pr_number: ${{ steps.lookup.outputs.pr_number }}
+      head_before: ${{ steps.head.outputs.sha }}
+    permissions:
+      contents: write # push to the PR branch
+      pull-requests: write # edit the PR body
+      issues: write # read the issue
+      id-token: write # OIDC for the Claude GitHub App
+    steps:
+      # main first: the PR lookup and every script below run from main's copy,
+      # never from the PR branch Claude is about to edit.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # No open PR (merged or closed): skip Claude; the report job posts C10.
+      - name: Find the open PR
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 .github/scripts/report_to_linear.py lookup-pr
+
+      - name: Keep main's scripts
+        if: steps.lookup.outputs.pr_number != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/trusted/.github"
+          cp -r .github/scripts .github/claude-outcome.schema.json "$RUNNER_TEMP/trusted/.github/"
+
+      - uses: actions/checkout@v4
+        if: steps.lookup.outputs.pr_number != ''
+        with:
+          ref: ${{ steps.lookup.outputs.head_ref }}
+          fetch-depth: 0 # origin/main too, so Claude can see what the PR changed
+
+      - name: Record the PR head
+        id: head
+        if: steps.lookup.outputs.pr_number != ''
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        if: steps.lookup.outputs.pr_number != ''
+        with:
+          python-version: "3.x"
+      - if: steps.lookup.outputs.pr_number != ''
+        run: pip install "PyYAML>=6.0" Pillow pillow-heif
+
+      # The bridge re-signed the body's upload URLs just before its comment.
+      - name: Prepare request images
+        if: steps.lookup.outputs.pr_number != ''
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python3 "$RUNNER_TEMP/trusted/.github/scripts/prepare_images.py" "$RUNNER_TEMP/request-images"
+
+      # The request and the reply are fenced as untrusted data, each with its
+      # own random code.
+      - name: Build prompt
+        id: prompt
+        if: steps.lookup.outputs.pr_number != ''
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPLY_BODY: ${{ github.event.comment.body }}
+          PR_NUMBER: ${{ steps.lookup.outputs.pr_number }}
+          PR_HEAD: ${{ steps.lookup.outputs.head_ref }}
+        run: >-
+          python3 "$RUNNER_TEMP/trusted/.github/scripts/build_prompt.py" --mode revise
+          --manifest "$RUNNER_TEMP/request-images/manifest.txt"
+          --out "$RUNNER_TEMP/prompt.md"
+
+      # Same inputs and env rule as in `implement`.
+      - name: Claude
+        id: claude
+        if: steps.lookup.outputs.pr_number != ''
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "hanku-web-linear-bridge"
+          claude_args: >-
+            --max-turns 60 --model claude-opus-5-5
+            --permission-mode bypassPermissions
+            --add-dir ${{ runner.temp }}/request-images
+            ${{ steps.prompt.outputs.schema_arg }}
+          show_full_output: true
+          prompt: ${{ steps.prompt.outputs.prompt }}
+
+      - name: Show Claude's outcome
+        if: always() && steps.claude.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.claude.outputs.structured_output }}
+        run: 'echo "structured_output: ${OUTCOME:-<none>}"'
+
   # Reporting to Linear (ticket 04). A separate job, so it runs on a fresh
   # runner with a clean checkout of this commit: the Linear secrets never share
   # a machine with Claude. always(): it reports a failed or cancelled run too.
+  #
+  # It reports whichever of `implement` and `revise` ran (MODE); when neither
+  # ran it is skipped too. In revise mode it works on the PR the revise job
+  # found (REVISE_PR; empty = none, so C10), and reports a change only if that
+  # PR's head moved from HEAD_BEFORE.
   report:
-    needs: implement
-    if: always() && github.event.label.name == 'claude'
+    needs: [implement, revise]
+    if: always() && (needs.implement.result != 'skipped' || needs.revise.result != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -145,6 +271,11 @@ jobs:
     env:
       ISSUE_TITLE: ${{ github.event.issue.title }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
+      MODE: ${{ github.event_name == 'issue_comment' && 'revise' || 'implement' }}
+      CLAUDE_RESULT: ${{ github.event_name == 'issue_comment' && needs.revise.result || needs.implement.result }}
+      OUTCOME: ${{ github.event_name == 'issue_comment' && needs.revise.outputs.outcome || needs.implement.outputs.outcome }}
+      REVISE_PR: ${{ needs.revise.outputs.pr_number }}
+      HEAD_BEFORE: ${{ needs.revise.outputs.head_before }}
     steps:
       # No persisted credentials: the page builds below can read any file.
       - uses: actions/checkout@v4
@@ -156,10 +287,12 @@ jobs:
 
       - name: Find the PR and run the path guard
         id: pr
-        if: needs.implement.result == 'success'
+        if: env.CLAUDE_RESULT == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/report_to_linear.py find-pr --out "$RUNNER_TEMP/report/pr.json"
+        run: >-
+          python3 .github/scripts/report_to_linear.py find-pr --mode "$MODE"
+          --out "$RUNNER_TEMP/report/pr.json"
 
       # Screenshots fail soft: any error here (install, build, server, browser)
       # becomes "Screenshots couldn't be made" in Linear, never a failed run.
@@ -181,7 +314,6 @@ jobs:
         continue-on-error: true
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
-          OUTCOME: ${{ needs.implement.outputs.outcome }}
         run: >-
           python3 .github/scripts/report_to_linear.py shoot
           --pr "$RUNNER_TEMP/report/pr.json" --out "$RUNNER_TEMP/report/screenshots"
@@ -200,7 +332,7 @@ jobs:
       # report is then skipped. The token goes to a mode-600 file, not an output.
       - name: Mint Linear token
         id: mint
-        if: needs.implement.result == 'success'
+        if: env.CLAUDE_RESULT == 'success'
         env:
           LINEAR_CLIENT_ID: ${{ secrets.LINEAR_CLIENT_ID }}
           LINEAR_CLIENT_SECRET: ${{ secrets.LINEAR_CLIENT_SECRET }}
@@ -212,9 +344,8 @@ jobs:
         if: steps.mint.outputs.minted == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          OUTCOME: ${{ needs.implement.outputs.outcome }}
         run: >-
-          python3 .github/scripts/report_to_linear.py report --mode implement
+          python3 .github/scripts/report_to_linear.py report --mode "$MODE"
           --token-file "$RUNNER_TEMP/linear-token" --pr "$RUNNER_TEMP/report/pr.json"
           --shots "$RUNNER_TEMP/report/screenshots"
 
@@ -239,13 +370,12 @@ jobs:
       # failed. Mints its own token (the mint above may not have run), posts C5
       # and assigns Julian, and raises `bridge-alert: workflow-failed`.
       - name: Needs Julian on failure
-        if: failure() || cancelled() || needs.implement.result != 'success'
+        if: failure() || cancelled() || env.CLAUDE_RESULT != 'success'
         env:
           LINEAR_CLIENT_ID: ${{ secrets.LINEAR_CLIENT_ID }}
           LINEAR_CLIENT_SECRET: ${{ secrets.LINEAR_CLIENT_SECRET }}
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          IMPLEMENT_RESULT: ${{ needs.implement.result }}
           JOB_STATUS: ${{ job.status }}
         run: >-
           python3 .github/scripts/report_to_linear.py needs-julian

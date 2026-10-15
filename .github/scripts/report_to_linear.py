@@ -2,24 +2,29 @@
 """Report a Claude run on a teammate request back to Linear.
 
 Runs in the `report` job of .github/workflows/claude.yml, after the `implement`
-job (Claude) has finished, on a fresh runner. One subcommand per step:
+or `revise` job (Claude) has finished, on a fresh runner. One subcommand per
+step:
 
+    lookup-pr                           revise job: the open PR (no guard)
     find-pr  --out PR_JSON              find the PR, run the path guard
     shoot    --pr PR_JSON --out DIR     before/after screenshots (no secret)
     mint     --out TOKEN_FILE           mint the Hanku Bridge Linear token
-    report   --mode implement --token-file F --pr PR_JSON --shots DIR
+    report   --mode implement|revise --token-file F --pr PR_JSON --shots DIR
     needs-julian --token-file F         a run failed or was cancelled
     revoke   TOKEN_FILE...              revoke the tokens, delete the files
 
 Rules and texts come from the build plan's contracts.md: the PR lookup, allowed
-paths, comment texts C1/C3/C3x/C5, the run cap and the alert format. Ticket 07
-adds `--mode revise`.
+paths, comment texts C1–C5 and C10, the run cap and the alert format.
 
 Environment (from the workflow, never interpolated into a shell):
     ISSUE_TITLE, ISSUE_NUMBER, ISSUE_BODY   the GitHub issue
     OUTCOME        Claude's structured output (JSON), possibly empty
+    REVISE_PR, HEAD_BEFORE   revise only: the PR the revise job worked on
+                   (empty = it found none) and its head before Claude
     GH_TOKEN       GITHUB_TOKEN; GITHUB_REPOSITORY, GITHUB_API_URL
     RUN_URL        this run, for alerts
+    MODE           implement or revise (find-pr, report and needs-julian)
+    CLAUDE_RESULT, JOB_STATUS   needs-julian: the Claude job's result, this job's status
     LINEAR_CLIENT_ID, LINEAR_CLIENT_SECRET   mint and needs-julian only
 
 An expected condition (no PR, a decline, failed screenshots) posts to Linear
@@ -59,11 +64,14 @@ ALLOWED_FILES = ("config.yml",)
 
 CONFIRMATION = (
     "👍 this comment if it looks right. If something's wrong, reply here "
-    "saying what to change. Julian reads replies before publishing."
+    "saying what to change, and Claude will update it a few minutes after "
+    "your last reply. Julian checks everything before publishing."
 )
 NO_SHOTS = "Screenshots couldn't be made; Julian will check."
 C5 = ("Your request needs Julian to handle it by hand, so no change was made "
       "automatically. He's been notified.")
+C10 = ("This change is already published or closed, so I can't update it. "
+       "Submit a new request for further changes.")
 
 # Screenshot viewports: (label, width, height, mobile).
 VIEWPORTS = (("desktop", 1280, 800, False), ("mobile", 390, 844, True))
@@ -375,12 +383,41 @@ def outside_allowed(paths):
     return [p for p in paths if not (p.startswith(ALLOWED_PREFIXES) or p in ALLOWED_FILES)]
 
 
+def cmd_lookup_pr(args):
+    """The revise job's first step: the request's open PR, by the contracts.md
+    lookup. Outputs pr_number and head_ref (both empty when there's none)."""
+    han = han_number(os.environ["ISSUE_TITLE"])
+    pr = find_pr(han, int(os.environ["ISSUE_NUMBER"]))
+    if pr:
+        log(f"Revising PR #{pr['number']} ({pr['head']['ref']})")
+    else:
+        log(f"No open PR for HAN-{han}; the report job posts C10")
+    set_output("pr_number", pr["number"] if pr else "")
+    set_output("head_ref", pr["head"]["ref"] if pr else "")
+
+
+def revised_pr(number):
+    """Revise mode: the PR the revise job worked on, if it's still open."""
+    pr = gh("GET", f"/repos/{repo()}/pulls/{number}")
+    return pr if pr["state"] == "open" else None
+
+
 def cmd_find_pr(args):
     han = han_number(os.environ["ISSUE_TITLE"])
     issue_number = int(os.environ["ISSUE_NUMBER"])
-    result = {"han": han, "pr": None, "guard": None, "offending": [], "changed": []}
-    pr = find_pr(han, issue_number)
-    if pr:
+    result = {"han": han, "pr": None, "guard": None, "offending": [], "changed": [], "moved": None}
+    revise_pr = os.environ.get("REVISE_PR", "")
+    head_before = os.environ.get("HEAD_BEFORE", "")
+    if args.mode == "revise":
+        pr = revised_pr(int(revise_pr)) if revise_pr else None
+    else:
+        pr = find_pr(han, issue_number)
+    if pr and args.mode == "revise" and pr["head"]["sha"] == head_before:
+        # Nothing pushed: the PR passed the guard before, and there's nothing new to shoot.
+        result.update(pr={"number": pr["number"], "url": pr["html_url"], "head_ref": pr["head"]["ref"],
+                          "head_sha": pr["head"]["sha"]}, moved=False)
+        log(f"PR #{pr['number']}: head unchanged at {head_before[:10]}")
+    elif pr:
         number = pr["number"]
         git(*git_auth_args(), "fetch", "--no-tags", "origin",
             "+refs/heads/main:refs/remotes/origin/main",
@@ -392,7 +429,7 @@ def cmd_find_pr(args):
         offending = outside_allowed(changed)
         result.update(pr={"number": number, "url": pr["html_url"], "head_ref": pr["head"]["ref"],
                           "head_sha": head},
-                      changed=changed, offending=offending,
+                      changed=changed, offending=offending, moved=True,
                       guard="closed" if offending else "passed")
         log(f"PR #{number} ({pr['head']['ref']} @ {head[:10]}) changes:\n  " + "\n  ".join(changed))
         if offending:
@@ -400,7 +437,8 @@ def cmd_find_pr(args):
         else:
             log("Path guard: passed")
     else:
-        log(f"No open PR for HAN-{han} / #{issue_number}")
+        log(f"No open PR for HAN-{han} / #{issue_number}"
+            + (f" (PR #{revise_pr} is no longer open)" if revise_pr and args.mode == "revise" else ""))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
     set_output("pr_number", result["pr"]["number"] if result["pr"] else "")
@@ -675,9 +713,10 @@ def shots_markdown(linear, han, shots_dir):
     return "\n\n".join(sections)
 
 
-def c1(issue, outcome, shots, pr_number):
+def c1(issue, outcome, shots, pr_number, opening="Your change is ready for Julian's review."):
+    """C1; C2 is C1 opening with "Updated after your reply:"."""
     outcome = outcome or {}
-    parts = [f"{mention(issue)}Your change is ready for Julian's review.",
+    parts = [f"{mention(issue)}{opening}",
              outcome.get("requester_summary") or "Julian will describe the change."]
     if outcome.get("sensitive"):
         parts.append(f"⚠ Sensitive: {outcome['sensitive']} — Julian will review this closely.")
@@ -689,8 +728,10 @@ def c1(issue, outcome, shots, pr_number):
 
 
 def cmd_report(args):
-    if args.mode != "implement":
+    if args.mode not in ("implement", "revise"):
         raise SystemExit(f"unknown mode: {args.mode}")
+    if args.mode == "revise":
+        return report_revise(args)
     linear = Linear(Path(args.token_file).read_text().strip())
     han = han_number(os.environ["ISSUE_TITLE"])
     issue_number = int(os.environ["ISSUE_NUMBER"])
@@ -729,6 +770,40 @@ def cmd_report(args):
         linear.assign_julian(issue)
 
 
+def report_revise(args):
+    """A revise run (ticket 07). GitHub beats Claude's outcome: a pushed
+    change is reported even if Claude said otherwise."""
+    linear = Linear(Path(args.token_file).read_text().strip())
+    han = han_number(os.environ["ISSUE_TITLE"])
+    issue = linear.issue(han)
+    if not os.environ.get("REVISE_PR"):
+        # The PR was merged or closed before the reply came. Not counted, no alert.
+        linear.comment(issue, mention(issue) + C10)
+        return
+    pr_info = read_json(args.pr, {})
+    outcome = parse_outcome(os.environ.get("OUTCOME"))
+    moved = bool(pr_info.get("pr")) and pr_info.get("moved")
+    log(f"HAN-{han}: revise outcome {outcome['outcome'] if outcome else 'missing or invalid'}; "
+        f"PR #{os.environ['REVISE_PR']} head {'moved' if moved else 'unchanged or PR gone'}")
+    if moved:
+        if pr_info.get("guard") == "closed":
+            linear.comment(issue, mention(issue) + C5)
+        else:
+            shots = shots_markdown(linear, han, args.shots)
+            linear.comment(issue, c1(issue, outcome, shots, pr_info["pr"]["number"],
+                                     opening="Updated after your reply:"))
+        linear.assign_julian(issue)
+    elif outcome and outcome["outcome"] == "declined" and outcome["requester_reason"]:
+        linear.comment(issue, f"{mention(issue)}I couldn't make that change: "
+                              f"{outcome['requester_reason']} Reply again with more detail.")
+    elif outcome and outcome["outcome"] == "no_change":
+        log("no_change: nothing posted")
+    else:
+        # Gap-filled: `pr` with nothing pushed, or no valid outcome.
+        linear.comment(issue, mention(issue) + C5)
+        linear.assign_julian(issue)
+
+
 def cmd_mint(args):
     han = han_number(os.environ.get("ISSUE_TITLE")) if os.environ.get("ISSUE_TITLE") else None
     try:
@@ -747,10 +822,11 @@ def cmd_needs_julian(args):
     """A run failed or was cancelled: C5 and Julian assigned (if a token can
     be minted), and a workflow-failed alert either way."""
     han = han_number(os.environ["ISSUE_TITLE"])
-    implement = os.environ.get("IMPLEMENT_RESULT") or "unknown"
+    claude = os.environ.get("CLAUDE_RESULT") or "unknown"
+    claude_job = os.environ.get("MODE") or "implement"
     job = os.environ.get("JOB_STATUS") or "unknown"
-    if implement != "success":
-        what = f"the Claude run (implement job) ended as {implement}"
+    if claude != "success":
+        what = f"the Claude run ({claude_job} job) ended as {claude}"
     elif job == "cancelled":
         what = "the run was cancelled while reporting"
     else:
@@ -797,7 +873,9 @@ def cmd_revoke(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
+    sub.add_parser("lookup-pr")
     p = sub.add_parser("find-pr")
+    p.add_argument("--mode", default="implement", choices=("implement", "revise"))
     p.add_argument("--out", required=True)
     p = sub.add_parser("shoot")
     p.add_argument("--pr", required=True)
@@ -814,7 +892,7 @@ def main():
     p = sub.add_parser("revoke")
     p.add_argument("files", nargs="+")
     args = ap.parse_args()
-    {"find-pr": cmd_find_pr, "shoot": cmd_shoot, "mint": cmd_mint, "report": cmd_report,
+    {"lookup-pr": cmd_lookup_pr, "find-pr": cmd_find_pr, "shoot": cmd_shoot, "mint": cmd_mint, "report": cmd_report,
      "needs-julian": cmd_needs_julian, "revoke": cmd_revoke}[args.command](args)
 
 
