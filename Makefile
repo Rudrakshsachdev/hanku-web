@@ -27,7 +27,7 @@ VENV_STAMP := $(VENV)/.installed
 ARGS      ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help build test-js preview clean distclean deploy check ping site config tls lint verify install-deps doctor
+.PHONY: help build test-js preview preview-stub clean distclean deploy check ping site config tls lint verify install-deps doctor
 
 ## ---------------------------------------------------------------- local ----
 
@@ -49,6 +49,12 @@ test-js:  ## Unit-test the registration page's logic (Node 20+)
 preview: build  ## Build, then serve locally on $(PORT)
 	@echo "→ http://localhost:$(PORT)"
 	@python3 -m http.server $(PORT)
+
+# The registration page with Google sign-in and the backend stubbed, and a
+# panel to pick each answer, so every screen can be seen without either.
+STUB_PORT ?= 8080
+preview-stub: build  ## Build, then serve /register/ with sign-in and backend stubbed on $(STUB_PORT)
+	@python3 tests/preview/stub_server.py $(STUB_PORT)
 
 clean:  ## Remove scratch files. Generated HTML is kept, so rsync stays safe
 	@rm -rf tmp/local tmp/shots2 tmp/cmp tmp/mobile

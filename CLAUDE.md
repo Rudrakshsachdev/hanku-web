@@ -30,6 +30,9 @@ is the short version for making changes safely.
 
 - `make build` — regenerate the HTML. This is the check that matters in CI.
 - `make preview` — build and serve locally on :8000.
+- `make preview-stub` — build and serve on :8080 with Google sign-in and the
+  registration backend stubbed; a panel on `/register/` picks each answer, so
+  every registration screen can be checked locally.
 - `make lint` — parse `config.yml` + Ansible syntax (needs the Ansible venv).
 - `make check` / `make deploy` / `make site` — **SSH into prod.** Never run
   these in CI or from an automated agent; a human runs them locally. `make
