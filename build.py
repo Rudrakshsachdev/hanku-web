@@ -113,7 +113,7 @@ def register_course_field():
         key = OPEN_COURSES[0]
         return (
             '          <div class="form-field form-field--full">\n'
-            '            <p class="register-course">Course: <strong>%s</strong></p>\n'
+            '            <p class="register-course">Enrolled in Hanku Program: <strong>%s</strong></p>\n'
             '            <input id="register-course_key" name="course_key" type="hidden" value="%s">\n'
             '            <p class="register-error" id="register-course_key-error"></p>\n'
             '          </div>'
