@@ -59,6 +59,18 @@ for _key in ("api_url", "lookup_url", "google_client_id", "terms_version"):
 if not re.fullmatch(r"v[0-9]+", REGISTRATION["terms_version"]):
     sys.exit("config.yml: registration.terms_version must look like v1, v2, ...")
 
+# The phone country codes on /register/ (HAN-458): [ISO 3166 code, English
+# name, dial code, trunk prefix], sorted by name. Generated from Google's
+# libphonenumber metadata; the trunk prefix is what a local number starts
+# with inside the country ("0" in India), dropped when the number is joined
+# to the dial code.
+COUNTRY_CODES = json.loads((SRC / "data" / "country-codes.json").read_text(encoding="utf-8"))
+# Selected until the visitor's country is known (most students are in India),
+# and kept when it can't be.
+DEFAULT_COUNTRY = "IN"
+if DEFAULT_COUNTRY not in {row[0] for row in COUNTRY_CODES}:
+    sys.exit(f"src/data/country-codes.json: no row for the default country {DEFAULT_COUNTRY}")
+
 # The courses /register/ takes registrations for, in config order (spec 04).
 # Every other course is closed: its page shows "Coming soon".
 OPEN_COURSES = REGISTRATION.get("open_courses")
@@ -132,6 +144,17 @@ def register_course_field():
         '            <p class="register-error" id="register-course_key-error"></p>\n'
         '          </div>'
     ) % options
+
+
+def register_country_options():
+    """The phone field's country code options (HAN-458). register.js selects
+    the visitor's country by data-country and reads data-trunk."""
+    return "\n".join(
+        '              <option value="%s" data-country="%s" data-trunk="%s"%s>%s (%s)</option>'
+        % (escape(dial), escape(iso), escape(trunk),
+           " selected" if iso == DEFAULT_COUNTRY else "", escape(name), escape(dial))
+        for iso, name, dial, trunk in COUNTRY_CODES
+    )
 
 
 def asset_version(relative_path):
@@ -284,6 +307,7 @@ def main():
             ("register_terms_version", escape(REGISTRATION["terms_version"])),
             ("register_courses", register_courses()),
             ("register_course_field", register_course_field()),
+            ("register_country_options", register_country_options()),
             ("register_js_version", register_v),
             ("register_logic_js_version", register_logic_v),
         ):

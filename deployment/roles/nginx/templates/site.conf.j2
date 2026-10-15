@@ -114,6 +114,18 @@ server {
     }
 {% endfor %}
 
+    # --- Visitor country -----------------------------------------------------
+    # The two-letter country code, or an empty body when the lookup can't place
+    # the visitor. /register/ preselects the phone country code from it
+    # (HAN-458). no-store for the same reason as /pay/.
+    location = /geo/country {
+        default_type text/plain;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex" always;
+{{ sec_headers }}
+        return 200 $geoip2_country_code;
+    }
+
     # --- Redirects -----------------------------------------------------------
     # Retired URLs kept alive so old links don't 404. Edit redirects: in
     # config.yml. 301 (permanent): these pages are gone for good, unlike the

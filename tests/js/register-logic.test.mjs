@@ -4,7 +4,8 @@
 // JWT decoding, semester options and the §5.4 response mapping, as extended by
 // 02-already-registered-spec.md §6.4, 03-join-link-fallback-spec.md §6.4 and
 // 04-foundations-only-spec.md §5.5, 05-graduated-spec.md §6.4 and
-// 06-university-email-spec.md §6.5.
+// 06-university-email-spec.md §6.5. The phone country code select (joining
+// and the /geo/country answer) is HAN-458.
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -23,6 +24,8 @@ import {
   decodeJwtPayload,
   isExpiring,
   classroomUrl,
+  combinePhone,
+  countryFromGeo,
   responseAction,
   withAuthuser,
 } from "../../assets/js/register-logic.js";
@@ -58,7 +61,7 @@ describe("§5.1 messages are the spec's exact text", () => {
   test("every message", () => {
     assert.deepEqual(MESSAGES, {
       full_name: "Enter your full name.",
-      contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
+      contact_number: "Enter your phone number, for example 98765 43210.",
       university_name: "Enter your university.",
       has_university_email: "Choose yes or no.",
       university_email: "Enter your university email address.",
@@ -126,13 +129,66 @@ describe("§5.1 validation", () => {
     test("8 digits pass", () => passes("+12345678"));
     test("15 digits pass", () => passes("+123456789012345"));
     test("empty fails", () => fails(""));
-    test("without + fails", () => fails("9876543210"));
-    test("a leading 00 instead of + fails", () => fails("0091 98765 43210"));
+    test("without + or a country code fails", () => fails("9876543210"));
+    test("a leading 00 counts as +", () => passes("0091 98765 43210"));
     test("7 digits fail", () => fails("+1234567"));
     test("16 digits fail", () => fails("+1234567890123456"));
     test("letters fail", () => fails("+91 98765 abcde"));
     test("a + in the middle fails", () => fails("+91+9876543210"));
     test("just + fails", () => fails("+"));
+  });
+
+  describe("the country code select is joined to the number (HAN-458)", () => {
+    const INDIA = { contact_country: "+91", contact_trunk: "0" };
+    const body = (overrides) => {
+      const result = validateForm({ ...VALID, ...overrides }, COURSES);
+      assert.deepEqual(result.errors, []);
+      return result.body;
+    };
+    test("India, a local number", () => {
+      assert.equal(body({ ...INDIA, contact_number: "98765 43210" }).contact_number, "+919876543210");
+    });
+    test("the country code is never sent on its own", () => {
+      const sent = body({ ...INDIA, contact_number: "98765 43210" });
+      assert.equal("contact_country" in sent, false);
+      assert.equal("contact_trunk" in sent, false);
+    });
+    test("too short with the code still fails", () => {
+      only("contact_number", MESSAGES.contact_number, { ...INDIA, contact_number: "98765" });
+    });
+    test("an empty number fails, not just the code", () => {
+      only("contact_number", MESSAGES.contact_number, { ...INDIA, contact_number: "" });
+    });
+  });
+
+  describe("combinePhone", () => {
+    test("adds the dial code", () => assert.equal(combinePhone("+91", "0", "98765 43210"), "+919876543210"));
+    test("drops India's trunk 0", () => assert.equal(combinePhone("+91", "0", "098765 43210"), "+919876543210"));
+    test("drops the UK's trunk 0", () => assert.equal(combinePhone("+44", "0", "020 7946 0958"), "+442079460958"));
+    test("drops the US trunk 1", () => assert.equal(combinePhone("+1", "1", "1 (610) 555-0123"), "+16105550123"));
+    test("drops Hungary's trunk 06", () => assert.equal(combinePhone("+36", "06", "06 1 234 5678"), "+3612345678"));
+    test("keeps Italy's 0, which has no trunk prefix", () => {
+      assert.equal(combinePhone("+39", "", "06 1234 5678"), "+390612345678");
+    });
+    test("a number typed with + wins over the select", () => {
+      assert.equal(combinePhone("+91", "0", "+1 610 555 0123"), "+16105550123");
+    });
+    test("a leading 00 is read as +", () => assert.equal(combinePhone("+91", "0", "0044 20 7946 0958"), "+442079460958"));
+    test("an empty number stays empty", () => assert.equal(combinePhone("+91", "0", "  "), ""));
+    test("no select (missing values) leaves the number as typed", () => {
+      assert.equal(combinePhone(undefined, undefined, "98765 43210"), "9876543210");
+    });
+  });
+
+  describe("countryFromGeo reads nginx's /geo/country answer", () => {
+    test("a code", () => assert.equal(countryFromGeo("IN"), "IN"));
+    test("trailing newline and lower case", () => assert.equal(countryFromGeo(" gb\n"), "GB"));
+    test("empty: the lookup failed", () => assert.equal(countryFromGeo(""), null));
+    test("an HTML page (e.g. the 404 in local preview)", () => {
+      assert.equal(countryFromGeo("<!doctype html><title>404</title>"), null);
+    });
+    test("three letters", () => assert.equal(countryFromGeo("IND"), null));
+    test("undefined", () => assert.equal(countryFromGeo(undefined), null));
   });
 
   describe("phone normalisation strips spaces, dashes, dots and parentheses", () => {

@@ -959,6 +959,11 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--purp
 .register-google { min-height: 44px; margin-top: 24px; }
 /* "Enrolled in Hanku Program: …" with one open course; its error slot stays empty (spec 04 §5.1). */
 .register-course { margin: 0; }
+/* Country code select and number (HAN-458): side by side, the number wider,
+   and stacked once there is no room for both at 14rem, as on phones. */
+.register-phone { display: flex; flex-wrap: wrap; gap: 10px; }
+.register-phone select { flex: 1 1 14rem; }
+.register-phone input { flex: 2 1 14rem; min-width: 0; }
 .register-account { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .register-link {
   padding: 0;

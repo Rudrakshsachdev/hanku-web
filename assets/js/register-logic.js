@@ -10,7 +10,8 @@ import isEmail from "./vendor/validator-13.15.35/isEmail.js";
 
 export const MESSAGES = {
   full_name: "Enter your full name.",
-  contact_number: "Enter your phone number with country code, for example +91 98765 43210.",
+  // Site wording since HAN-458, where the country code has its own select.
+  contact_number: "Enter your phone number, for example 98765 43210.",
   university_name: "Enter your university.",
   // Site-only: the backend never sees a missing answer from the site (spec 06 §6.2).
   has_university_email: "Choose yes or no.",
@@ -38,6 +39,10 @@ export const REQUEST_TIMEOUT_MS = 55000;
 export const LOOKUP_TIMEOUT_MS = 25000;
 // Send the student back to sign-in when the token has less than this left (§7.2).
 export const EXPIRY_MARGIN_S = 60;
+// The visitor's country, for the phone country code (HAN-458): nginx answers
+// from its GeoIP database. Past the timeout the default country stays.
+export const GEO_URL = "/geo/country";
+export const GEO_TIMEOUT_MS = 5000;
 
 // International (E.164) form: a "+", then 8–15 digits including the country code.
 const PHONE = /^\+[0-9]{8,15}$/;
@@ -66,6 +71,30 @@ export function normalisePhone(value) {
   return String(value ?? "").replace(/[\s\-.()]/g, "");
 }
 
+/* The number to send, from the country code select and the number field
+ * (HAN-458). `dialCode` is the selected "+91", `trunk` that country's trunk
+ * prefix ("0" in India, "" where there is none) and `number` what was typed.
+ *
+ * A number typed with "+" or "00" in front is already international and is
+ * used as it is, whatever the select says. Otherwise the trunk prefix is
+ * dropped, once, and the dial code goes in front: India, "098765 43210" →
+ * "+919876543210". An empty number stays empty, so it fails as missing. */
+export function combinePhone(dialCode, trunk, number) {
+  const digits = normalisePhone(number);
+  if (digits === "" || digits.startsWith("+")) return digits;
+  if (digits.startsWith("00")) return `+${digits.slice(2)}`;
+  const prefix = String(trunk ?? "");
+  const local = prefix && digits.startsWith(prefix) ? digits.slice(prefix.length) : digits;
+  return `${String(dialCode ?? "")}${local}`;
+}
+
+/* The two-letter country code in the /geo/country answer, or null when nginx
+ * could not place the visitor (an empty answer) or sent anything else. */
+export function countryFromGeo(text) {
+  const code = String(text ?? "").trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) ? code : null;
+}
+
 /* The two semesters of an academic year: 2y−1 and 2y. */
 export function semesterOptions(year) {
   const y = toInteger(year);
@@ -88,13 +117,17 @@ export function semesterOptions(year) {
  *
  * `raw.has_university_email` is "yes", "no" or "" (nothing chosen). After No
  * the body has no university_email key, even if the hidden field still holds
- * a value (spec 06 §6.2). */
+ * a value (spec 06 §6.2).
+ *
+ * `raw.contact_country` and `raw.contact_trunk` are the selected country's
+ * dial code and trunk prefix; they are joined to `raw.contact_number` by
+ * combinePhone and never sent on their own (HAN-458). */
 export function validateForm(raw, courseKeys) {
   const errors = [];
   const fail = (field, message) => errors.push({ field, message });
 
   const fullName = String(raw.full_name ?? "").trim();
-  const contactNumber = normalisePhone(raw.contact_number);
+  const contactNumber = combinePhone(raw.contact_country, raw.contact_trunk, raw.contact_number);
   const universityName = String(raw.university_name ?? "").trim();
   const universityEmailAnswer = String(raw.has_university_email ?? "");
   const hasUniversityEmail = universityEmailAnswer === "yes";

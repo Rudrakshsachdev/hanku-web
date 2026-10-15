@@ -47,8 +47,15 @@ nav: enroll
 
           <div class="form-field form-field--full">
             <label class="field-label" for="register-contact_number">Phone number</label>
-            <input id="register-contact_number" name="contact_number" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" required aria-describedby="register-contact_number-hint register-contact_number-error">
-            <span class="field-hint" id="register-contact_number-hint">Include your country code.</span>
+            <!-- The country code is preselected from the visitor's location by
+                 register.js (HAN-458) and joined to the number before sending. -->
+            <div class="register-phone">
+              <label class="visually-hidden" for="register-contact_country">Country code</label>
+              <select id="register-contact_country" name="contact_country" autocomplete="tel-country-code">
+{{register_country_options}}
+              </select>
+              <input id="register-contact_number" name="contact_number" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="98765 43210" required aria-describedby="register-contact_number-error">
+            </div>
             <p class="register-error" id="register-contact_number-error"></p>
           </div>
 

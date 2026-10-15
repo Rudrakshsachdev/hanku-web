@@ -15,10 +15,13 @@
 import {
   EXPIRED_MESSAGE,
   GENERIC_ERROR,
+  GEO_TIMEOUT_MS,
+  GEO_URL,
   GSI_LOAD_ERROR,
   LOOKUP_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
   classroomUrl,
+  countryFromGeo,
   courseFromQuery,
   decodeJwtPayload,
   isExpiring,
@@ -61,6 +64,7 @@ const yearSelect = form.elements.academic_year;
 const semesterSelect = form.elements.semester;
 const graduatedRadios = form.elements.graduated;
 const universityEmailRadios = form.elements.has_university_email;
+const countrySelect = form.elements.contact_country;
 
 // The open courses, key → name, as build.py wrote them into data-courses
 // (spec 04 §5.1). The form has a course select only when there are several.
@@ -289,6 +293,11 @@ function readForm() {
     const input = form.elements[field];
     raw[field] = input.type === "checkbox" ? input.checked : input.value;
   }
+  // Not in FIELDS: the country code has no error of its own, and is only
+  // ever sent joined to the number (HAN-458).
+  const country = countrySelect.selectedOptions[0];
+  raw.contact_country = country?.value ?? "";
+  raw.contact_trunk = country?.dataset.trunk ?? "";
   raw.terms_version = config.termsVersion;
   return raw;
 }
@@ -352,6 +361,26 @@ async function onSubmit(event) {
   else formMessage.textContent = action.message;
 }
 
+/* Preselect the visitor's country code from nginx's GeoIP lookup (HAN-458).
+ * Any failure keeps the default, and a code the student already chose is
+ * never overwritten. */
+async function guessCountry() {
+  let chosen = false;
+  countrySelect.addEventListener("change", () => { chosen = true; }, { once: true });
+  try {
+    const response = await fetch(GEO_URL, {
+      credentials: "omit",
+      signal: AbortSignal.timeout(GEO_TIMEOUT_MS),
+    });
+    if (!response.ok) return;
+    const code = countryFromGeo(await response.text());
+    const option = code && countrySelect.querySelector(`option[data-country="${code}"]`);
+    if (option && !chosen) option.selected = true;
+  } catch {
+    // Offline, blocked or timed out: the default stays.
+  }
+}
+
 yearSelect.addEventListener("change", fillSemesters);
 for (const radio of graduatedRadios) radio.addEventListener("change", applyGraduated);
 for (const radio of universityEmailRadios) radio.addEventListener("change", applyUniversityEmail);
@@ -372,4 +401,5 @@ if (pageCourse === null) {
   // The select, or the hidden input when only one course is open.
   form.elements.course_key.value = pageCourse;
   loadGoogle();
+  guessCountry();
 }

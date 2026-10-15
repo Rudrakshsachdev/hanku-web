@@ -112,6 +112,18 @@ for c in $COURSES; do
     esac
 done
 
+head "Visitor country"
+# Two letters from outside, or empty when the GeoIP database can't place us.
+geo=$(curl -s --max-time 20 "$URL/geo/country")
+geo_code=$(code "$URL/geo/country")
+if [ "$geo_code" != 200 ]; then
+    bad "/geo/country -> $geo_code"
+elif grep -qE '^([A-Z]{2})?$' <<< "$geo"; then
+    ok "/geo/country -> ${geo:-(empty)}"
+else
+    bad "/geo/country -> unexpected body: $geo"
+fi
+
 head "Redirects"
 # Each retired URL must 301 to its new home. nginx's default absolute_redirect
 # rewrites a relative target into a full URL, so accept both forms. The page the
