@@ -108,14 +108,12 @@ function toDetails() {
 function toDone(email, courseName) {
   setText(screens.done, "email", email);
   setText(screens.done, "course", courseName);
-  document.getElementById("register-classroom").href = classroomUrl(email);
   show("done");
 }
 
 function toRegistered(email, courseName, joinUrl) {
   setText(screens.registered, "email", email);
   setText(screens.registered, "course", courseName);
-  document.getElementById("register-registered-classroom").href = classroomUrl(email);
   document.getElementById("register-registered-join").href = withAuthuser(joinUrl, email);
   show("registered");
 }
