@@ -192,3 +192,5 @@ registration:
   # the form has no course select; with several, both come back.
   open_courses:
     - foundations-for-ai
+    - intro-to-ai
+    - applied-machine-learning
