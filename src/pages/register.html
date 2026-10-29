@@ -61,7 +61,76 @@ nav: enroll
 
           <div class="form-field form-field--full">
             <label class="field-label" for="register-university_name">University</label>
-            <input id="register-university_name" name="university_name" type="text" maxlength="500" autocomplete="organization" required aria-describedby="register-university_name-error">
+            <!-- Type-to-search list (HAN-578): register.js filters it as the
+                 student types, and only a name from it can be sent. Sorted
+                 alphabetically. -->
+            <div class="register-combobox">
+              <input id="register-university_name" name="university_name" type="text" maxlength="500" autocomplete="off" placeholder="Start typing your university" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="register-university_name-list" aria-describedby="register-university_name-error">
+              <ul class="register-combobox__list" id="register-university_name-list" role="listbox" aria-label="Universities" hidden>
+                <li role="option">Amity University, Gurgaon</li>
+                <li role="option">Amity University, Noida</li>
+                <li role="option">Anand International College of Engineering</li>
+                <li role="option">Apeejay Stya University</li>
+                <li role="option">Apex University</li>
+                <li role="option">Banasthali Vidyapith</li>
+                <li role="option">Bennett University</li>
+                <li role="option">BML Munjal University</li>
+                <li role="option">Compucom Institute of Technology &amp; Management</li>
+                <li role="option">Galgotias University</li>
+                <li role="option">GD Goenka University</li>
+                <li role="option">Geeta University</li>
+                <li role="option">Geetanjali Institute of Technical Studies</li>
+                <li role="option">Global Institute of Technology</li>
+                <li role="option">IILM</li>
+                <li role="option">IIMT University</li>
+                <li role="option">IITM University</li>
+                <li role="option">Jagan Nath University</li>
+                <li role="option">Jaipur National University</li>
+                <li role="option">Jaypee Institute of Information Technology (JIIT)</li>
+                <li role="option">JECRC Foundation (Jaipur Engineering College &amp; Research Centre)</li>
+                <li role="option">JECRC University</li>
+                <li role="option">JK Lakshmipat University (JKLU)</li>
+                <li role="option">Jodhpur Institute of Engineering &amp; Technology (JIET)</li>
+                <li role="option">JSS Academy / JSS University</li>
+                <li role="option">K R Mangalam University</li>
+                <li role="option">K-IIT College of Engineering</li>
+                <li role="option">Kautilya Institute of Technology &amp; Engineering</li>
+                <li role="option">KIET University</li>
+                <li role="option">Lingaya's Vidyapeeth</li>
+                <li role="option">Lords University</li>
+                <li role="option">Maharishi Arvind Institute of Engineering &amp; Technology</li>
+                <li role="option">Mahatma Jyoti Rao Phoole University</li>
+                <li role="option">Manav Rachna International Institute of Research &amp; Studies</li>
+                <li role="option">Mangalayatan University</li>
+                <li role="option">NIIT University</li>
+                <li role="option">NIMS University Rajasthan</li>
+                <li role="option">Noida International University</li>
+                <li role="option">Poornima College of Engineering (PCE)</li>
+                <li role="option">Poornima Institute of Engineering &amp; Technology (PIET)</li>
+                <li role="option">Poornima University</li>
+                <li role="option">Rajasthan College of Engineering for Women</li>
+                <li role="option">Rajasthan Institute of Engineering &amp; Technology (RIET)</li>
+                <li role="option">Sanskaram University</li>
+                <li role="option">SDGI Global University</li>
+                <li role="option">SGT University</li>
+                <li role="option">Sharda University</li>
+                <li role="option">Shiv Nadar University (SNU)</li>
+                <li role="option">Shobhit Institute of Engineering &amp; Technology</li>
+                <li role="option">SRM University Delhi-NCR</li>
+                <li role="option">Stani Memorial College of Engineering &amp; Technology</li>
+                <li role="option">Starex University</li>
+                <li role="option">SunRise University</li>
+                <li role="option">Suresh Gyan Vihar University (SGVU)</li>
+                <li role="option">Sushant</li>
+                <li role="option">Swami Keshvanand Institute of Technology (SKIT)</li>
+                <li role="option">Swami Vivekanand Subharti University</li>
+                <li role="option">University of Engineering &amp; Management (UEM)</li>
+                <li role="option">Vivekananda Global University</li>
+                <li role="option">Vyas Institute of Engineering &amp; Technology</li>
+                <li role="option">World College of Technology &amp; Management</li>
+              </ul>
+              <p class="register-combobox__empty" id="register-university_name-empty" role="status" hidden>No matching university</p>
+            </div>
             <p class="register-error" id="register-university_name-error"></p>
           </div>
 

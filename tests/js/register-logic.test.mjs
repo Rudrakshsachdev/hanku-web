@@ -13,12 +13,15 @@ import assert from "node:assert/strict";
 import {
   DEGREE_OTHER,
   MESSAGES,
+  UNIVERSITY_NOT_LISTED,
   GENERIC_ERROR,
   EXPIRED_MESSAGE,
   REQUEST_TIMEOUT_MS,
   LOOKUP_TIMEOUT_MS,
   courseFromQuery,
+  findUniversity,
   lookupAction,
+  matchUniversities,
   normalisePhone,
   semesterOptions,
   validateForm,
@@ -422,6 +425,28 @@ describe("§5.1 validation", () => {
     });
   });
 
+  describe("HAN-578: university from the list", () => {
+    const LIST = ["Amity University, Noida", "SRM University Delhi-NCR", "Shiv Nadar University (SNU)"];
+
+    test("a listed name is sent as the list spells it", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, university_name: "  amity  university,   noida " }, COURSES, LIST
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(body.university_name, "Amity University, Noida");
+    });
+
+    test("a name not on the list fails with its own message", () => {
+      const errors = validateForm({ ...VALID, university_name: "Anna University" }, COURSES, LIST).errors;
+      assert.deepEqual(errors, [{ field: "university_name", message: UNIVERSITY_NOT_LISTED }]);
+    });
+
+    test("nothing typed fails with the usual message", () => {
+      const errors = validateForm({ ...VALID, university_name: "  " }, COURSES, LIST).errors;
+      assert.deepEqual(errors, [{ field: "university_name", message: MESSAGES.university_name }]);
+    });
+  });
+
   test("errors come back in form order", () => {
     const { errors } = validateForm({ terms_accepted: false }, COURSES);
     assert.deepEqual(errors.map((e) => e.field), [
@@ -775,4 +800,37 @@ describe("spec 03 §5.4: lookupAction", () => {
   ]) {
     test(`${label} → screen 2, no error`, () => assert.deepEqual(lookupAction(result), DETAILS));
   }
+});
+
+describe("HAN-578: university search", () => {
+  const LIST = [
+    "Amity University, Noida",
+    "Jaypee Institute of Information Technology (JIIT)",
+    "SRM University Delhi-NCR",
+    "Sharda University",
+  ];
+
+  test("nothing typed shows every name", () => {
+    assert.deepEqual(matchUniversities("", LIST), LIST);
+    assert.deepEqual(matchUniversities("  ", LIST), LIST);
+  });
+
+  test("matching ignores case and starts at any word", () => {
+    assert.deepEqual(matchUniversities("del", LIST), ["SRM University Delhi-NCR"]);
+    assert.deepEqual(matchUniversities("SHAR", LIST), ["Sharda University"]);
+    assert.deepEqual(matchUniversities("jiit", LIST), ["Jaypee Institute of Information Technology (JIIT)"]);
+    assert.deepEqual(matchUniversities("univ", LIST), [
+      "Amity University, Noida", "SRM University Delhi-NCR", "Sharda University",
+    ]);
+  });
+
+  test("the middle of a word does not match", () => {
+    assert.deepEqual(matchUniversities("arda", LIST), []);
+    assert.deepEqual(matchUniversities("zzz", LIST), []);
+  });
+
+  test("findUniversity returns the list's spelling, or null", () => {
+    assert.equal(findUniversity("sharda  UNIVERSITY", LIST), "Sharda University");
+    assert.equal(findUniversity("Sharda", LIST), null);
+  });
 });
