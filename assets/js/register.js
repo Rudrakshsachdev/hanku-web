@@ -37,8 +37,8 @@ import {
 
 const GSI_SRC = "https://accounts.google.com/gsi/client";
 const FIELDS = [
-  "full_name", "contact_number", "university_name", "has_university_email",
-  "university_email", "degree_program", "degree_program_other", "graduated", "academic_year", "semester",
+  "full_name", "contact_number", "graduated", "university_name", "has_university_email",
+  "university_email", "degree_program", "degree_program_other", "academic_year", "semester",
   "course_key", "terms_accepted",
 ];
 
@@ -239,7 +239,11 @@ function errorSlot(field) {
 
 /* Show Year and Semester only while "Have you graduated?" is No. Hiding them
  * clears their errors but keeps their values, so choosing No again shows them
- * as they were (spec 05 §3, §6.1). */
+ * as they were (spec 05 §3, §6.1).
+ *
+ * A graduate is not asked "Do you have a university email address?"
+ * (HAN-577): Yes hides it and clears its answer and the address, so nothing
+ * from it is sent. */
 function applyGraduated() {
   const hidden = graduatedRadios.value !== "no";
   for (const field of ["academic_year", "semester"]) {
@@ -248,6 +252,16 @@ function applyGraduated() {
       errorSlot(field).textContent = "";
       form.elements[field].removeAttribute("aria-invalid");
     }
+  }
+
+  const graduated = graduatedRadios.value === "yes";
+  document.getElementById("register-has_university_email-field").hidden = graduated;
+  if (graduated) {
+    for (const radio of universityEmailRadios) radio.checked = false;
+    form.elements.university_email.value = "";
+    errorSlot("has_university_email").textContent = "";
+    invalidTarget("has_university_email").removeAttribute("aria-invalid");
+    applyUniversityEmail();
   }
 }
 

@@ -156,7 +156,9 @@ export function semesterOptions(year) {
  *
  * `raw.has_university_email` is "yes", "no" or "" (nothing chosen). After No
  * the body has no university_email key, even if the hidden field still holds
- * a value (spec 06 §6.2).
+ * a value (spec 06 §6.2). A graduate is not asked (HAN-577): after graduated
+ * Yes the answer is ignored and the body sends has_university_email false
+ * with no university_email key.
  *
  * `raw.degree_program` is the chosen option. When it is "Other", the body's
  * degree_program is `raw.degree_program_other`, the text typed in its place;
@@ -176,14 +178,14 @@ export function validateForm(raw, courseKeys, universities) {
   const universityName = universities
     ? findUniversity(typedUniversity, universities) ?? ""
     : typedUniversity;
+  const graduatedAnswer = String(raw.graduated ?? "");
+  const graduated = graduatedAnswer === "yes";
   const universityEmailAnswer = String(raw.has_university_email ?? "");
-  const hasUniversityEmail = universityEmailAnswer === "yes";
+  const hasUniversityEmail = !graduated && universityEmailAnswer === "yes";
   const universityEmail = String(raw.university_email ?? "").trim().toLowerCase();
   const degreeChoice = String(raw.degree_program ?? "").trim();
   const degreeIsOther = degreeChoice === DEGREE_OTHER;
   const degreeProgram = degreeIsOther ? String(raw.degree_program_other ?? "").trim() : degreeChoice;
-  const graduatedAnswer = String(raw.graduated ?? "");
-  const graduated = graduatedAnswer === "yes";
   const academicYear = toInteger(raw.academic_year);
   const semester = toInteger(raw.semester);
   const courseKey = String(raw.course_key ?? "");
@@ -192,16 +194,22 @@ export function validateForm(raw, courseKeys, universities) {
 
   if (!isText(fullName)) fail("full_name", MESSAGES.full_name);
   if (!PHONE.test(contactNumber)) fail("contact_number", MESSAGES.contact_number);
+  // Asked straight after the phone number since HAN-577.
+  const graduatedAnswered = graduatedAnswer === "yes" || graduatedAnswer === "no";
+  if (!graduatedAnswered) fail("graduated", MESSAGES.graduated);
   if (!isText(universityName)) {
     // Something typed that is not on the list gets its own message.
     fail("university_name", universities && typedUniversity
       ? UNIVERSITY_NOT_LISTED
       : MESSAGES.university_name);
   }
-  if (universityEmailAnswer !== "yes" && universityEmailAnswer !== "no") {
-    fail("has_university_email", MESSAGES.has_university_email);
-  } else if (hasUniversityEmail && !isEmail(universityEmail)) {
-    fail("university_email", MESSAGES.university_email);
+  // A graduate is not asked about a university email (HAN-577).
+  if (!graduated) {
+    if (universityEmailAnswer !== "yes" && universityEmailAnswer !== "no") {
+      fail("has_university_email", MESSAGES.has_university_email);
+    } else if (hasUniversityEmail && !isEmail(universityEmail)) {
+      fail("university_email", MESSAGES.university_email);
+    }
   }
   if (!isText(degreeChoice)) {
     fail("degree_program", MESSAGES.degree_program);
@@ -209,9 +217,7 @@ export function validateForm(raw, courseKeys, universities) {
     fail("degree_program_other", MESSAGES.degree_program_other);
   }
 
-  if (graduatedAnswer !== "yes" && graduatedAnswer !== "no") {
-    fail("graduated", MESSAGES.graduated);
-  } else if (!graduated) {
+  if (graduatedAnswered && !graduated) {
     if (academicYear === null || academicYear < 1 || academicYear > 6) {
       fail("academic_year", MESSAGES.academic_year);
     }

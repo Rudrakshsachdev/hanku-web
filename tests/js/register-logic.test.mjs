@@ -379,12 +379,32 @@ describe("§5.1 validation", () => {
       ]);
     });
 
-    test("a graduate is asked too", () => {
+    test("HAN-577: a graduate is not asked: no answer needed, false and no university_email key", () => {
       const { errors, body } = validateForm(
-        { ...VALID, graduated: "yes", has_university_email: "yes", university_email: "asha.rao@example.edu" }, COURSES
+        { ...VALID, graduated: "yes", has_university_email: "", university_email: "" }, COURSES
       );
       assert.deepEqual(errors, []);
-      assert.equal(body.university_email, "asha.rao@example.edu");
+      assert.equal(body.has_university_email, false);
+      assert.ok(!("university_email" in body));
+    });
+
+    test("HAN-577: a graduate's leftover answer is never sent or checked", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, graduated: "yes", has_university_email: "yes", university_email: "not an address" }, COURSES
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(body.has_university_email, false);
+      assert.ok(!("university_email" in body));
+    });
+
+    test("HAN-577: not graduated still needs an answer", () => {
+      only("has_university_email", MESSAGES.has_university_email, { graduated: "no", has_university_email: "" });
+    });
+
+    test("HAN-577: graduated not chosen yet still needs an answer", () => {
+      assert.deepEqual(errorsFor({ graduated: "", has_university_email: "" }).map((e) => e.field), [
+        "graduated", "has_university_email",
+      ]);
     });
   });
 
@@ -450,8 +470,8 @@ describe("§5.1 validation", () => {
   test("errors come back in form order", () => {
     const { errors } = validateForm({ terms_accepted: false }, COURSES);
     assert.deepEqual(errors.map((e) => e.field), [
-      "full_name", "contact_number", "university_name", "has_university_email",
-      "degree_program", "graduated", "course_key", "terms_version", "terms_accepted",
+      "full_name", "contact_number", "graduated", "university_name", "has_university_email",
+      "degree_program", "course_key", "terms_version", "terms_accepted",
     ]);
   });
 });

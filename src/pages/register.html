@@ -59,6 +59,19 @@ nav: enroll
             <p class="register-error" id="register-contact_number-error"></p>
           </div>
 
+          <!-- Straight after the phone number (HAN-577): Yes hides the
+               university email question below. -->
+          <div class="form-field form-field--full">
+            <span class="field-label" id="register-graduated-label">Have you graduated?</span>
+            <div role="radiogroup" id="register-graduated" aria-labelledby="register-graduated-label" aria-describedby="register-graduated-error" aria-required="true">
+              <ul class="radio-group">
+                <li><label><input type="radio" name="graduated" value="yes"> Yes</label></li>
+                <li><label><input type="radio" name="graduated" value="no"> No</label></li>
+              </ul>
+            </div>
+            <p class="register-error" id="register-graduated-error"></p>
+          </div>
+
           <div class="form-field form-field--full">
             <label class="field-label" for="register-university_name">University</label>
             <!-- Type-to-search list (HAN-578): register.js filters it as the
@@ -134,7 +147,8 @@ nav: enroll
             <p class="register-error" id="register-university_name-error"></p>
           </div>
 
-          <div class="form-field form-field--full">
+          <!-- Hidden by register.js while "Have you graduated?" is Yes (HAN-577). -->
+          <div class="form-field form-field--full" id="register-has_university_email-field">
             <span class="field-label" id="register-has_university_email-label">Do you have a university email address?</span>
             <div role="radiogroup" id="register-has_university_email" aria-labelledby="register-has_university_email-label" aria-describedby="register-has_university_email-error" aria-required="true">
               <ul class="radio-group">
@@ -173,17 +187,6 @@ nav: enroll
             <label class="field-label" for="register-degree_program_other">Your degree program</label>
             <input id="register-degree_program_other" name="degree_program_other" type="text" maxlength="500" aria-describedby="register-degree_program_other-error">
             <p class="register-error" id="register-degree_program_other-error"></p>
-          </div>
-
-          <div class="form-field form-field--full">
-            <span class="field-label" id="register-graduated-label">Have you graduated?</span>
-            <div role="radiogroup" id="register-graduated" aria-labelledby="register-graduated-label" aria-describedby="register-graduated-error" aria-required="true">
-              <ul class="radio-group">
-                <li><label><input type="radio" name="graduated" value="yes"> Yes</label></li>
-                <li><label><input type="radio" name="graduated" value="no"> No</label></li>
-              </ul>
-            </div>
-            <p class="register-error" id="register-graduated-error"></p>
           </div>
 
           <div class="form-field" id="register-academic_year-field" hidden>
