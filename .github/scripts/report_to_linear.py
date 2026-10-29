@@ -60,7 +60,10 @@ RUN_CAP = 5
 PAGE_CAP = 3
 TIMEOUT = 30  # seconds per HTTP request
 
-ALLOWED_PREFIXES = ("src/", "assets/")
+# tests/js/ is allowed so a change to the registration logic can keep
+# `make test-js` passing. Those tests are never deployed, and the report job
+# never runs them (CI does, with no secret).
+ALLOWED_PREFIXES = ("src/", "assets/", "tests/js/")
 ALLOWED_FILES = ("config.yml",)
 
 CONFIRMATION = (
@@ -71,6 +74,17 @@ CONFIRMATION = (
 NO_SHOTS = "Screenshots couldn't be made; Julian will check."
 C5 = ("Your request needs Julian to handle it by hand, so no change was made "
       "automatically. He's been notified.")
+
+
+def c5_path_guard(pr_number, offending):
+    """C5 for a PR the path guard closed: the requester's line, then which
+    files closed it, so Julian needn't open the PR to find out."""
+    files = ", ".join(f"`{p}`" for p in offending)
+    return ("Your request needs Julian to finish it by hand: the change touched files "
+            "Claude isn't allowed to change automatically. He's been notified.\n\n"
+            f"For Julian: the path guard closed PR #{pr_number}, which also changes {files}.")
+
+
 C10 = ("This change is already published or closed, so I can't update it. "
        "Submit a new request for further changes.")
 
@@ -458,8 +472,8 @@ def close_for_path_guard(number, offending):
     gh("POST", f"/repos/{repo()}/issues/{number}/labels", {"labels": ["path-guard"]})
     listing = "\n".join(f"- `{p}`" for p in offending)
     gh("POST", f"/repos/{repo()}/issues/{number}/comments", {"body": (
-        "Closed by the path guard: a teammate request may only change `src/`, `assets/` "
-        f"and `config.yml`, and this PR also changes:\n\n{listing}\n\n"
+        "Closed by the path guard: a teammate request may only change `src/`, `assets/`, "
+        f"`tests/js/` and `config.yml`, and this PR also changes:\n\n{listing}\n\n"
         "The request has gone to Julian in Linear.")})
     log(f"Path guard: closed PR #{number} (outside the allowed paths: {', '.join(offending)})")
 
@@ -798,7 +812,8 @@ def cmd_report(args):
     # GitHub beats Claude's outcome: a PR is reported even if Claude said declined.
     if pr_info.get("pr"):
         if pr_info.get("guard") == "closed":
-            linear.comment(issue, mention(issue) + C5)
+            linear.comment(issue, mention(issue) + c5_path_guard(pr_info["pr"]["number"],
+                                                                 pr_info["offending"]))
         else:
             shots = shots_markdown(linear, han, args.shots)
             linear.comment(issue, c1(issue, outcome, shots, pr_info["pr"]["number"]))
@@ -841,7 +856,8 @@ def report_revise(args):
         f"PR #{os.environ['REVISE_PR']} head {'moved' if moved else 'unchanged or PR gone'}")
     if moved:
         if pr_info.get("guard") == "closed":
-            linear.comment(issue, mention(issue) + C5)
+            linear.comment(issue, mention(issue) + c5_path_guard(pr_info["pr"]["number"],
+                                                                 pr_info["offending"]))
         else:
             shots = shots_markdown(linear, han, args.shots)
             linear.comment(issue, c1(issue, outcome, shots, pr_info["pr"]["number"],

@@ -19,10 +19,10 @@ name: Claude implementation
 # runner: Claude ran with a shell and bypassPermissions, so nothing it may
 # have left on its runner gets near a secret. It finds the PR (the open PR on
 # claude/han-<n>-* whose body says "Closes #<issue>"), closes it if it changes
-# anything outside src/, assets/ and config.yml (the path guard), takes
-# before/after screenshots with no secret in reach, then mints a Hanku Bridge
-# Linear token and reports in Linear: the change with its screenshots, a
-# decline, or "needs Julian". Any failure or cancellation also posts "needs
+# anything outside src/, assets/, tests/js/ and config.yml (the path guard),
+# takes before/after screenshots with no secret in reach, then mints a Hanku
+# Bridge Linear token and reports in Linear: the change with its screenshots,
+# a decline, or "needs Julian". Any failure or cancellation also posts "needs
 # Julian" and opens a `bridge-alert: workflow-failed` issue. The token is
 # revoked at the end.
 #
