@@ -13,6 +13,7 @@
  */
 
 import {
+  DEGREE_OTHER,
   EXPIRED_MESSAGE,
   GENERIC_ERROR,
   GEO_TIMEOUT_MS,
@@ -35,7 +36,7 @@ import {
 const GSI_SRC = "https://accounts.google.com/gsi/client";
 const FIELDS = [
   "full_name", "contact_number", "university_name", "has_university_email",
-  "university_email", "degree_program", "graduated", "academic_year", "semester",
+  "university_email", "degree_program", "degree_program_other", "graduated", "academic_year", "semester",
   "course_key", "terms_accepted",
 ];
 
@@ -64,6 +65,7 @@ const yearSelect = form.elements.academic_year;
 const semesterSelect = form.elements.semester;
 const graduatedRadios = form.elements.graduated;
 const universityEmailRadios = form.elements.has_university_email;
+const degreeSelect = form.elements.degree_program;
 const countrySelect = form.elements.contact_country;
 
 // The open courses, key → name, as build.py wrote them into data-courses
@@ -102,6 +104,7 @@ function toDetails() {
   setText(screens.details, "email", session.email);
   applyGraduated();
   applyUniversityEmail();
+  applyDegreeProgram();
   show("details");
 }
 
@@ -252,6 +255,18 @@ function applyUniversityEmail() {
   }
 }
 
+/* Show the "Your degree program" text field only while Other is selected.
+ * Hiding it clears its error but keeps its value, like University email
+ * (HAN-579). */
+function applyDegreeProgram() {
+  const hidden = degreeSelect.value !== DEGREE_OTHER;
+  document.getElementById("register-degree_program_other-field").hidden = hidden;
+  if (hidden) {
+    errorSlot("degree_program_other").textContent = "";
+    form.elements.degree_program_other.removeAttribute("aria-invalid");
+  }
+}
+
 /* The element that carries aria-invalid for a field. For a radio group,
  * form.elements[name] is a list of radios, so it is the role="radiogroup"
  * element instead (spec 06 §6.2). */
@@ -382,6 +397,7 @@ async function guessCountry() {
 yearSelect.addEventListener("change", fillSemesters);
 for (const radio of graduatedRadios) radio.addEventListener("change", applyGraduated);
 for (const radio of universityEmailRadios) radio.addEventListener("change", applyUniversityEmail);
+degreeSelect.addEventListener("change", applyDegreeProgram);
 form.addEventListener("submit", onSubmit);
 
 /* --- Start ---------------------------------------------------------------- */

@@ -11,6 +11,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  DEGREE_OTHER,
   MESSAGES,
   GENERIC_ERROR,
   EXPIRED_MESSAGE,
@@ -66,6 +67,7 @@ describe("§5.1 messages are the spec's exact text", () => {
       has_university_email: "Choose yes or no.",
       university_email: "Enter your university email address.",
       degree_program: "Enter your degree program.",
+      degree_program_other: "Enter your degree program.",
       graduated: "Choose yes or no.",
       academic_year: "Choose your year.",
       semester: "Choose a semester that matches your year.",
@@ -380,6 +382,43 @@ describe("§5.1 validation", () => {
       );
       assert.deepEqual(errors, []);
       assert.equal(body.university_email, "asha.rao@example.edu");
+    });
+  });
+
+  describe("HAN-579: degree program Other", () => {
+    test("a listed option is sent as chosen", () => {
+      const { errors, body } = validateForm({ ...VALID, degree_program: "B.Tech" }, COURSES);
+      assert.deepEqual(errors, []);
+      assert.equal(body.degree_program, "B.Tech");
+    });
+
+    test("Other sends the trimmed typed text instead", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, degree_program: DEGREE_OTHER, degree_program_other: "  B.Com  " }, COURSES
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(body.degree_program, "B.Com");
+      assert.ok(!("degree_program_other" in body));
+    });
+
+    for (const value of ["", "   ", undefined, "B"]) {
+      test(`Other with ${JSON.stringify(value)} fails`, () => {
+        only("degree_program_other", MESSAGES.degree_program_other, {
+          degree_program: DEGREE_OTHER, degree_program_other: value,
+        });
+      });
+    }
+
+    test("the placeholder fails on the select, not the text field", () => {
+      only("degree_program", MESSAGES.degree_program, { degree_program: "", degree_program_other: "" });
+    });
+
+    test("text left in the hidden field is ignored for a listed option", () => {
+      const { errors, body } = validateForm(
+        { ...VALID, degree_program: "MCA", degree_program_other: "B.Com" }, COURSES
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(body.degree_program, "MCA");
     });
   });
 

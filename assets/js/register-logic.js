@@ -17,6 +17,8 @@ export const MESSAGES = {
   has_university_email: "Choose yes or no.",
   university_email: "Enter your university email address.",
   degree_program: "Enter your degree program.",
+  // Site-only: the typed text is sent as degree_program (HAN-579).
+  degree_program_other: "Enter your degree program.",
   // Site-only, like has_university_email: the backend only ever gets a boolean.
   graduated: "Choose yes or no.",
   academic_year: "Choose your year.",
@@ -48,6 +50,8 @@ export const GEO_TIMEOUT_MS = 5000;
 const PHONE = /^\+[0-9]{8,15}$/;
 const TERMS_VERSION = /^v[0-9]+$/;
 const INTEGER = /^[0-9]+$/;
+// The Degree program option that asks for the program as text (HAN-579).
+export const DEGREE_OTHER = "Other";
 
 /* Length in characters (code points), as the backend's Python len() counts. */
 function charLength(value) {
@@ -119,6 +123,11 @@ export function semesterOptions(year) {
  * the body has no university_email key, even if the hidden field still holds
  * a value (spec 06 §6.2).
  *
+ * `raw.degree_program` is the chosen option. When it is "Other", the body's
+ * degree_program is `raw.degree_program_other`, the text typed in its place;
+ * otherwise that text is ignored, even if the hidden field still holds it
+ * (HAN-579).
+ *
  * `raw.contact_country` and `raw.contact_trunk` are the selected country's
  * dial code and trunk prefix; they are joined to `raw.contact_number` by
  * combinePhone and never sent on their own (HAN-458). */
@@ -132,7 +141,9 @@ export function validateForm(raw, courseKeys) {
   const universityEmailAnswer = String(raw.has_university_email ?? "");
   const hasUniversityEmail = universityEmailAnswer === "yes";
   const universityEmail = String(raw.university_email ?? "").trim().toLowerCase();
-  const degreeProgram = String(raw.degree_program ?? "").trim();
+  const degreeChoice = String(raw.degree_program ?? "").trim();
+  const degreeIsOther = degreeChoice === DEGREE_OTHER;
+  const degreeProgram = degreeIsOther ? String(raw.degree_program_other ?? "").trim() : degreeChoice;
   const graduatedAnswer = String(raw.graduated ?? "");
   const graduated = graduatedAnswer === "yes";
   const academicYear = toInteger(raw.academic_year);
@@ -149,7 +160,11 @@ export function validateForm(raw, courseKeys) {
   } else if (hasUniversityEmail && !isEmail(universityEmail)) {
     fail("university_email", MESSAGES.university_email);
   }
-  if (!isText(degreeProgram)) fail("degree_program", MESSAGES.degree_program);
+  if (!isText(degreeChoice)) {
+    fail("degree_program", MESSAGES.degree_program);
+  } else if (degreeIsOther && !isText(degreeProgram)) {
+    fail("degree_program_other", MESSAGES.degree_program_other);
+  }
 
   if (graduatedAnswer !== "yes" && graduatedAnswer !== "no") {
     fail("graduated", MESSAGES.graduated);

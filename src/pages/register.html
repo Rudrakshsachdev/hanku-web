@@ -84,8 +84,26 @@ nav: enroll
 
           <div class="form-field form-field--full">
             <label class="field-label" for="register-degree_program">Degree program</label>
-            <input id="register-degree_program" name="degree_program" type="text" maxlength="500" required aria-describedby="register-degree_program-error">
+            <select id="register-degree_program" name="degree_program" required aria-describedby="register-degree_program-error">
+              <option value="">Select degree program</option>
+              <option value="B.Sc.">B.Sc.</option>
+              <option value="BCA">BCA</option>
+              <option value="B.Tech">B.Tech</option>
+              <option value="M.Sc.">M.Sc.</option>
+              <option value="MCA">MCA</option>
+              <option value="M.Tech">M.Tech</option>
+              <option value="Ph.D.">Ph.D.</option>
+              <option value="Other">Other</option>
+            </select>
             <p class="register-error" id="register-degree_program-error"></p>
+          </div>
+
+          <!-- Shown by register.js only while Degree program is Other; the
+               typed text is sent as degree_program (HAN-579). -->
+          <div class="form-field form-field--full" id="register-degree_program_other-field" hidden>
+            <label class="field-label" for="register-degree_program_other">Your degree program</label>
+            <input id="register-degree_program_other" name="degree_program_other" type="text" maxlength="500" aria-describedby="register-degree_program_other-error">
+            <p class="register-error" id="register-degree_program_other-error"></p>
           </div>
 
           <div class="form-field form-field--full">
