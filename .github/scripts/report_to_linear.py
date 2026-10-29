@@ -34,6 +34,7 @@ failure` step catches that.
 
 import argparse
 import base64
+import html
 import json
 import os
 import re
@@ -76,6 +77,11 @@ C10 = ("This change is already published or closed, so I can't update it. "
 # Screenshot viewports: (label, width, height, mobile).
 VIEWPORTS = (("desktop", 1280, 800, False), ("mobile", 390, 844, True))
 AFTER_PORT, BEFORE_PORT = 8000, 8001
+# Both trees are served by main's copy of the registration stub server: it
+# serves every page as is, and on /register/ swaps Google sign-in and the
+# backend for local fakes, so the shot can sign in and reach the form.
+STUB_SERVER = Path(__file__).resolve().parents[2] / "tests" / "preview" / "stub_server.py"
+REGISTER = "/register/"
 
 
 def log(msg):
@@ -499,7 +505,10 @@ def form_page(body, known):
         path = path[:-len("index.html")]
     elif not path.endswith("/") and "." not in path.rsplit("/", 1)[-1]:
         path += "/"
-    return canonical(path, known) if path in known else None
+    if path not in known:
+        return None
+    # Keep the query: /register/ needs its ?course= to show the form.
+    return canonical(path, known) + (f"?{parts.query}" if parts.query else "")
 
 
 def pages_to_shoot(changed, before_root, after_root, outcome, issue_body):
@@ -548,18 +557,35 @@ def pages_to_shoot(changed, before_root, after_root, outcome, issue_body):
         ordered.append("/")
     ordered += [p for p in (outcome or {}).get("pages", []) if p in known]
 
-    unique = []
+    unique, seen = [], set()
     for page in ordered:
-        page = canonical(page, known)
-        if page in known and page not in unique:
-            unique.append(page)
+        path, query = canonical(page_path(page), known), urllib.parse.urlsplit(page).query
+        if path in known and path not in seen:
+            seen.add(path)
+            unique.append(path + (f"?{query}" if query else ""))
     return unique[:PAGE_CAP], unique[PAGE_CAP:]
+
+
+def page_path(page):
+    """A page to shoot is a path, sometimes with a query (/register/?course=…)."""
+    return urllib.parse.urlsplit(page).path
+
+
+def with_open_course(page, root):
+    """/register/ without ?course= redirects to /enroll-now/, so give it the
+    first course the built page accepts (its data-courses)."""
+    if page_path(page) != REGISTER or urllib.parse.urlsplit(page).query:
+        return page
+    built = (Path(root) / "register" / "index.html").read_text(encoding="utf-8")
+    match = re.search(r'data-courses="([^"]*)"', built)
+    courses = json.loads(html.unescape(match.group(1))) if match else {}
+    return f"{page}?course={next(iter(courses))}" if courses else page
 
 
 # --------------------------------------------------------- screenshots ----
 
-def slug(path):
-    return path.strip("/").replace("/", "-") or "home"
+def slug(page):
+    return page_path(page).strip("/").replace("/", "-") or "home"
 
 
 def clean_env():
@@ -597,13 +623,21 @@ FREEZE_JS = """() => {
   }
 }"""
 FREEZE_CSS = ("*, *::before, *::after { animation: none !important; "
-              "transition: none !important; caret-color: transparent !important; }")
+              "transition: none !important; caret-color: transparent !important; } "
+              "#stub-panel { display: none !important; }")
+
+
+def sign_in_on_register(page):
+    """Click the stub's Google button; with its default answers (sign-in ok,
+    not registered) the page moves to the Your details form."""
+    page.click(".stub-gsi", timeout=10000)
+    page.wait_for_selector("#register-details:not([hidden])", timeout=10000)
 
 
 def shoot_pages(pages, out_dir, base_urls):
     from playwright.sync_api import sync_playwright
 
-    shots = []
+    shots, notes = [], []
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
@@ -619,6 +653,23 @@ def shoot_pages(pages, out_dir, base_urls):
                 for path in pages:
                     for when, base in base_urls:
                         page.goto(base + path, wait_until="load", timeout=30000)
+                        landed = urllib.parse.urlsplit(page.url).path
+                        if landed != page_path(path):
+                            # Name the shot after what was asked, but say what it shows.
+                            note = (f"The {when} screenshot of {page_path(path)} shows {landed} "
+                                    f"instead: the page sent the browser there.")
+                        elif landed == REGISTER:
+                            try:
+                                sign_in_on_register(page)
+                                note = None
+                            except Exception as err:  # noqa: BLE001 - shoot what's there
+                                warn(f"{path} ({when}, {label}): sign-in failed: {err}")
+                                note = (f"The {when} screenshot of {REGISTER} shows the sign-in "
+                                        f"screen: the form couldn't be reached.")
+                        else:
+                            note = None
+                        if note and note not in notes:
+                            notes.append(note)
                         page.evaluate(FREEZE_JS)
                         page.add_style_tag(content=FREEZE_CSS)
                         page.wait_for_timeout(300)
@@ -629,7 +680,7 @@ def shoot_pages(pages, out_dir, base_urls):
                 context.close()
         finally:
             browser.close()
-    return shots
+    return shots, notes
 
 
 def cmd_shoot(args):
@@ -660,16 +711,17 @@ def cmd_shoot(args):
             raise RuntimeError("no page to shoot")
         for tree in (before, after):
             build_tree(tree)
+        shown = [with_open_course(page, after) for page in shown]
+        result.update(pages=shown)
         for tree, port in ((after, AFTER_PORT), (before, BEFORE_PORT)):
             proc = subprocess.Popen(
-                [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1",
-                 "--directory", str(tree)],
+                [sys.executable, str(STUB_SERVER), str(port), str(tree)],
                 env=clean_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             servers.append(proc)
             wait_for_port(port, proc)
-        shoot_pages(shown, out, (("before", f"http://127.0.0.1:{BEFORE_PORT}"),
-                                 ("after", f"http://127.0.0.1:{AFTER_PORT}")))
-        result.update(status="ok")
+        _, notes = shoot_pages(shown, out, (("before", f"http://127.0.0.1:{BEFORE_PORT}"),
+                                            ("after", f"http://127.0.0.1:{AFTER_PORT}")))
+        result.update(status="ok", notes=notes)
     except Exception as err:  # noqa: BLE001 - fail soft, by design
         result["reason"] = (str(err).strip().splitlines() or [type(err).__name__])[0][:300]
         warn(f"Screenshots couldn't be made: {result['reason']}")
@@ -708,6 +760,8 @@ def shots_markdown(linear, han, shots_dir):
     except Exception as err:  # noqa: BLE001 - fail soft, by design
         warn(f"Screenshots couldn't be uploaded: {err}")
         return NO_SHOTS
+    if shots.get("notes"):
+        sections.append("\n".join(f"Note: {note}" for note in shots["notes"]))
     if shots.get("other_pages"):
         sections.append("Other pages affected (not shown): " + ", ".join(shots["other_pages"]))
     return "\n\n".join(sections)

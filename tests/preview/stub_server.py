@@ -1,7 +1,7 @@
 """Local preview of /register/ with Google sign-in and the backend stubbed.
 
     make preview-stub                 (builds first; port 8080, or STUB_PORT=…)
-    python3 tests/preview/stub_server.py [port]
+    python3 tests/preview/stub_server.py [port] [site root]
 
 Serves the built site from the repo root, like `make preview`. Only while
 serving, and only in the responses it sends, it:
@@ -16,8 +16,11 @@ tests/ is never deployed.
 import base64, html, http.server, json, pathlib, re, sys, time, urllib.parse
 import yaml
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+# An optional second argument serves another built checkout: the screenshot
+# step (.github/scripts/report_to_linear.py) runs main's copy of this file
+# against the before and after trees.
+REPO = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else pathlib.Path(__file__).resolve().parents[2]
 COURSES = {c["key"]: c["name"] for c in yaml.safe_load((REPO / "config.yml").read_text())["payments"]["courses"]}
 
 
