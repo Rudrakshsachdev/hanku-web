@@ -26,14 +26,15 @@ name: Claude implementation
 # Julian" and opens a `bridge-alert: workflow-failed` issue. The token is
 # revoked at the end.
 #
-# Revisions (the `revise` job): when the requester replies to a Hanku Bridge
-# comment in Linear, the bridge re-signs this issue's body and posts a comment
-# starting `<!-- revision-request -->` holding the replies. That comment starts
-# `revise`: it checks out the open PR's branch, Claude applies the reply on top
-# and pushes, and the same `report` job (in revise mode) posts "Updated after
-# your reply" with fresh screenshots, a decline, nothing (for a reply that asks
-# for nothing), or "already published or closed" when there's no open PR. The
-# scripts come from main, never from the PR branch.
+# Revisions (the `revise` job): when the requester or Julian replies to a
+# Hanku Bridge comment in Linear, the bridge re-signs this issue's body and
+# posts a comment starting `<!-- revision-request -->` holding the replies.
+# That comment starts `revise`: it checks out the open PR's branch, Claude
+# applies the reply on top and pushes, and the same `report` job (in revise
+# mode) posts "Updated after your reply" with fresh screenshots, a decline,
+# nothing (for a reply that asks for nothing), or "already published or
+# closed" when there's no open PR. The scripts come from main, never from
+# the PR branch.
 #
 # The PR title and body carry the Linear identifier (HAN-123), so Linear's
 # GitHub integration links the PR to the issue, moves it to In Review on open,

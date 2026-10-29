@@ -132,8 +132,9 @@ def revise_steps(issue_number, pr_number, pr_head):
 ## Do this
 
 You are revising open PR #{pr_number} on branch `{pr_head}`, which is checked
-out. The requester saw the change in Linear and replied (the reply block
-above). Apply only what the reply asks, on top of the existing commits, and
+out. The requester, Julian (the reviewer), or both saw the change in Linear
+and replied (the reply block above; its first line says who). Apply only
+what the reply asks, on top of the existing commits, and
 push to this same branch. Never open a new PR or branch, and don't comment on
 GitHub issue #{issue_number}.
 
