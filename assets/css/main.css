@@ -984,6 +984,33 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--purp
 .register-submit:disabled { opacity: 0.6; cursor: progress; }
 .register-form select:disabled { opacity: 0.6; cursor: not-allowed; }
 .register-form [aria-invalid="true"] { border-color: #b00020; }
+/* University search (HAN-582): the list opens under the input, over the
+   fields below, and scrolls inside itself so it never runs off a phone. */
+.register-combobox { position: relative; }
+.register-combobox__list,
+.register-combobox__empty {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 0;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--white);
+  box-shadow: var(--card-shadow);
+}
+.register-combobox__list {
+  max-height: min(16rem, 40vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 0;
+  list-style: none;
+}
+.register-combobox__list [role="option"] { padding: 10px 18px; font-weight: 300; cursor: pointer; }
+.register-combobox__list [role="option"]:hover,
+.register-combobox__list [aria-selected="true"] { background: var(--grey-100); color: var(--purple); }
+.register-combobox__empty { padding: 12px 18px; color: #5f5f5f; }
 
 /* 10. Responsive ---------------------------------------------------------- */
 

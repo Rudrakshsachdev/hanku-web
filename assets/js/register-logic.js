@@ -26,6 +26,9 @@ export const MESSAGES = {
   terms_accepted: "Accept the Terms & Conditions to continue.",
 };
 
+// Site-only (HAN-582): university_name was typed but is not on the list.
+export const UNIVERSITY_NOT_LISTED = "Choose your university from the list.";
+
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 export const EXPIRED_MESSAGE = "Your Google sign-in has expired. Please sign in again.";
 export const GSI_LOAD_ERROR =
@@ -95,6 +98,36 @@ export function countryFromGeo(text) {
   return /^[A-Z]{2}$/.test(code) ? code : null;
 }
 
+/* Lower-case and collapse runs of spaces, for comparing university names. */
+function foldName(value) {
+  return String(value ?? "").toLowerCase().replace(/\s+/g, " ");
+}
+
+/* The universities matching what the student typed (HAN-582), in list order.
+ * A match ignores case and starts at the start of any word: "del" finds
+ * "SRM University Delhi-NCR", "jiit" finds "… (JIIT)". Nothing typed matches
+ * every name. */
+export function matchUniversities(query, names) {
+  const typed = foldName(query).trimStart();
+  if (!typed) return [...names];
+  return names.filter((name) => {
+    const folded = foldName(name);
+    let at = folded.indexOf(typed);
+    while (at !== -1) {
+      if (at === 0 || !/[\p{L}\p{N}']/u.test(folded[at - 1])) return true;
+      at = folded.indexOf(typed, at + 1);
+    }
+    return false;
+  });
+}
+
+/* The name from `names` that `value` spells, ignoring case and extra spaces,
+ * or null when it is not one of them (HAN-582). */
+export function findUniversity(value, names) {
+  const typed = foldName(value).trim();
+  return names.find((name) => foldName(name) === typed) ?? null;
+}
+
 /* The two semesters of an academic year: 2y−1 and 2y. */
 export function semesterOptions(year) {
   const y = toInteger(year);
@@ -105,7 +138,9 @@ export function semesterOptions(year) {
 /* Check the form against §5.1.
  *
  * `raw` holds the form's values as read from the DOM: strings, and a boolean
- * for terms_accepted. `courseKeys` is the site's course list.
+ * for terms_accepted. `courseKeys` is the site's course list. `universities`,
+ * when given, is the list university_name must come from, and the body sends
+ * the name as the list spells it (HAN-582).
  * Returns the errors in form order as [{field, message}], and the request body
  * without the credential, which is only meaningful when there are no errors.
  *
@@ -122,13 +157,16 @@ export function semesterOptions(year) {
  * `raw.contact_country` and `raw.contact_trunk` are the selected country's
  * dial code and trunk prefix; they are joined to `raw.contact_number` by
  * combinePhone and never sent on their own (HAN-458). */
-export function validateForm(raw, courseKeys) {
+export function validateForm(raw, courseKeys, universities) {
   const errors = [];
   const fail = (field, message) => errors.push({ field, message });
 
   const fullName = String(raw.full_name ?? "").trim();
   const contactNumber = combinePhone(raw.contact_country, raw.contact_trunk, raw.contact_number);
-  const universityName = String(raw.university_name ?? "").trim();
+  const typedUniversity = String(raw.university_name ?? "").trim();
+  const universityName = universities
+    ? findUniversity(typedUniversity, universities) ?? ""
+    : typedUniversity;
   const universityEmailAnswer = String(raw.has_university_email ?? "");
   const hasUniversityEmail = universityEmailAnswer === "yes";
   const universityEmail = String(raw.university_email ?? "").trim().toLowerCase();
@@ -143,7 +181,12 @@ export function validateForm(raw, courseKeys) {
 
   if (!isText(fullName)) fail("full_name", MESSAGES.full_name);
   if (!PHONE.test(contactNumber)) fail("contact_number", MESSAGES.contact_number);
-  if (!isText(universityName)) fail("university_name", MESSAGES.university_name);
+  if (!isText(universityName)) {
+    // Something typed that is not on the list gets its own message.
+    fail("university_name", universities && typedUniversity
+      ? UNIVERSITY_NOT_LISTED
+      : MESSAGES.university_name);
+  }
   if (universityEmailAnswer !== "yes" && universityEmailAnswer !== "no") {
     fail("has_university_email", MESSAGES.has_university_email);
   } else if (hasUniversityEmail && !isEmail(universityEmail)) {

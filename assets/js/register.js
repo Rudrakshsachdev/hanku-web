@@ -25,7 +25,9 @@ import {
   courseFromQuery,
   decodeJwtPayload,
   isExpiring,
+  findUniversity,
   lookupAction,
+  matchUniversities,
   responseAction,
   semesterOptions,
   validateForm,
@@ -65,6 +67,12 @@ const semesterSelect = form.elements.semester;
 const graduatedRadios = form.elements.graduated;
 const universityEmailRadios = form.elements.has_university_email;
 const countrySelect = form.elements.contact_country;
+const universityInput = form.elements.university_name;
+const universityList = document.getElementById("register-university_name-list");
+const universityEmpty = document.getElementById("register-university_name-empty");
+const universityOptions = [...universityList.querySelectorAll('[role="option"]')];
+// The names a student can choose (HAN-582), as the page lists them.
+const universities = universityOptions.map((option) => option.textContent);
 
 // The open courses, key → name, as build.py wrote them into data-courses
 // (spec 04 §5.1). The form has a course select only when there are several.
@@ -333,7 +341,7 @@ async function onSubmit(event) {
   if (submit.disabled) return;
   clearErrors();
 
-  const { errors, body } = validateForm(readForm(), [...courses.keys()]);
+  const { errors, body } = validateForm(readForm(), [...courses.keys()], universities);
   if (errors.length) {
     const targets = errors.map(({ field, message }) => showError(field, message));
     targets.find(Boolean)?.focus();
@@ -358,6 +366,99 @@ async function onSubmit(event) {
   else if (action.kind === "field") showError(action.field, action.message)?.focus();
   else formMessage.textContent = action.message;
 }
+
+/* --- University search (HAN-582) ----------------------------------------- */
+
+// The options the typed text matches, and the one the arrow keys are on.
+let shownUniversities = [];
+let activeUniversity = null;
+
+function setActiveUniversity(option) {
+  activeUniversity?.setAttribute("aria-selected", "false");
+  activeUniversity = option;
+  if (option) {
+    option.setAttribute("aria-selected", "true");
+    universityInput.setAttribute("aria-activedescendant", option.id);
+    option.scrollIntoView({ block: "nearest" });
+  } else {
+    universityInput.removeAttribute("aria-activedescendant");
+  }
+}
+
+/* Show the universities matching what is typed, or "No matching university"
+ * when none do. */
+function openUniversities() {
+  const matches = new Set(matchUniversities(universityInput.value, universities));
+  shownUniversities = universityOptions.filter((option) => matches.has(option.textContent));
+  for (const option of universityOptions) option.hidden = !matches.has(option.textContent);
+  universityList.hidden = shownUniversities.length === 0;
+  universityEmpty.hidden = shownUniversities.length !== 0;
+  universityInput.setAttribute("aria-expanded", String(shownUniversities.length !== 0));
+  setActiveUniversity(null);
+}
+
+function closeUniversities() {
+  universityList.hidden = true;
+  universityEmpty.hidden = true;
+  universityInput.setAttribute("aria-expanded", "false");
+  setActiveUniversity(null);
+}
+
+function chooseUniversity(option) {
+  universityInput.value = option.textContent;
+  closeUniversities();
+}
+
+/* Arrow keys move through the shown list, Enter chooses, Escape closes. While
+ * the list is open, Enter never submits the form. */
+function onUniversityKey(event) {
+  const open = !universityList.hidden || !universityEmpty.hidden;
+  const at = shownUniversities.indexOf(activeUniversity);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!open) {
+      openUniversities();
+      return;
+    }
+    if (!shownUniversities.length) return;
+    const last = shownUniversities.length - 1;
+    const next = event.key === "ArrowDown"
+      ? (at < last ? at + 1 : 0)
+      : (at > 0 ? at - 1 : last);
+    setActiveUniversity(shownUniversities[next]);
+  } else if (event.key === "Enter" && open) {
+    event.preventDefault();
+    const option = activeUniversity ?? (shownUniversities.length === 1 ? shownUniversities[0] : null);
+    if (option) chooseUniversity(option);
+  } else if (event.key === "Escape" && open) {
+    event.preventDefault();
+    closeUniversities();
+  }
+}
+
+/* Leaving the field closes the list, and a name typed in full, in any case,
+ * becomes the list's spelling. */
+function onUniversityBlur() {
+  closeUniversities();
+  const name = findUniversity(universityInput.value, universities);
+  if (name) universityInput.value = name;
+}
+
+universityOptions.forEach((option, index) => {
+  option.id = `register-university-${index}`;
+  option.setAttribute("aria-selected", "false");
+});
+universityInput.addEventListener("input", openUniversities);
+universityInput.addEventListener("click", openUniversities);
+universityInput.addEventListener("keydown", onUniversityKey);
+universityInput.addEventListener("blur", onUniversityBlur);
+// Keep focus in the input when a name is tapped or clicked, so blur does not
+// close the list before the click lands.
+universityList.addEventListener("mousedown", (event) => event.preventDefault());
+universityList.addEventListener("click", (event) => {
+  const option = event.target.closest('[role="option"]');
+  if (option) chooseUniversity(option);
+});
 
 /* Preselect the visitor's country code from nginx's GeoIP lookup (HAN-458).
  * Any failure keeps the default, and a code the student already chose is
