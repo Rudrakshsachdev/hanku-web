@@ -218,13 +218,14 @@ def apply_nav(markup, active):
     return markup
 
 
-# Only the v2 homepage has been ported so far, but the v2 masthead already
-# links to every section. Rather than ship dead links, any /v2/ target that has
-# not been built yet falls back to its v1 equivalent at write time. As each page
-# is ported the link re-points itself, and nobody has to maintain a list.
+# The experiment mastheads (v2, v3 option 1) link to every section, but not
+# every page has been ported to each. Rather than ship dead links, any target
+# under an experiment prefix that has not been built yet falls back to its v1
+# equivalent at write time. As each page is ported the link re-points itself,
+# and nobody has to maintain a list.
 # The path is captured apart from any #fragment or ?query so a link such as
 # /v2/enroll-now/#course-selection is still recognised and rewritten.
-V2_LINK = re.compile(r'href="(/v2/[^"?#]*)([^"]*)"')
+EXPERIMENT_LINK = re.compile(r'href="((/v2|/v3/opt1)/[^"?#]*)([^"]*)"')
 
 
 def write_pages(built):
@@ -232,21 +233,21 @@ def write_pages(built):
     missing = set()
 
     def resolve(match):
-        target = match.group(1)
+        target, prefix = match.group(1), match.group(2)
         if target in paths:
             return match.group(0)
         missing.add(target)
-        return 'href="%s%s"' % (target[len("/v2"):], match.group(2))
+        return 'href="%s%s"' % (target[len(prefix):], match.group(3))
 
     for meta, html in built:
         out = ROOT / meta["out"]
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(V2_LINK.sub(resolve, html), encoding="utf-8")
+        out.write_text(EXPERIMENT_LINK.sub(resolve, html), encoding="utf-8")
         print("built", meta["out"])
 
     if missing:
         print(
-            "note: %d v2 route(s) not ported yet, linking to v1 instead:\n  %s"
+            "note: %d experiment route(s) not ported yet, linking to v1 instead:\n  %s"
             % (len(missing), "\n  ".join(sorted(missing)))
         )
 
@@ -255,7 +256,8 @@ def main():
     header = read(SRC / "partials" / "header.html")
     footer = read(SRC / "partials" / "footer.html")
 
-    # rglob, not glob: v2 pages live in src/pages/v2/.
+    # rglob, not glob: v2 pages live in src/pages/v2/, v3 option 1 in
+    # src/pages/v3/opt1/.
     pages = sorted((SRC / "pages").rglob("*.html"))
     if not pages:
         sys.exit("no pages found in src/pages/")
@@ -271,11 +273,15 @@ def main():
     # main.css's would leave a v2-only edit stuck behind `immutable, max-age=1y`.
     v2_css_v = asset_version("assets/css/v2.css")
     v2_js_v = asset_version("assets/js/v2-nav.js")
+    # v3 option 1 has its own stylesheet for the same reason. It reuses
+    # v2-nav.js unchanged (nav drawer + accordions), so it shares v2_js_v.
+    v3_opt1_css_v = asset_version("assets/css/v3-opt1.css")
     # The registration page's module scripts. register-logic.js is imported by
     # register.js, so its hash reaches the browser through the page's import map.
     register_v = asset_version("assets/js/register.js")
     register_logic_v = asset_version("assets/js/register-logic.js")
     print(f"assets: css {css_v}  js {js_v}  v2css {v2_css_v}  v2js {v2_js_v}"
+          f"  v3opt1css {v3_opt1_css_v}"
           f"  register {register_v}  register-logic {register_logic_v}")
 
     built = []
@@ -332,6 +338,7 @@ def main():
             ("js_version", js_v),
             ("v2_css_version", v2_css_v),
             ("v2_js_version", v2_js_v),
+            ("v3_opt1_css_version", v3_opt1_css_v),
             ("header", apply_nav(header, active)),
             ("footer", apply_nav(footer, active)),
             ("content", body.rstrip() + "\n"),

@@ -30,4 +30,5 @@ deployment/.venv/
 /terms/
 /thank-you/
 /v2/
+/v3/
 __pycache__/

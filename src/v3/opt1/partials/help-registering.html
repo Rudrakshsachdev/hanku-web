@@ -1,0 +1,33 @@
+<div class="accordion accordion--help">
+  <h3 style="margin: 0;">
+    <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="help-registering">
+      Need help registering?
+      <span class="accordion__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"></path></svg></span>
+    </button>
+  </h3>
+  <div class="accordion__panel" id="help-registering">
+    <p class="muted help-registering__intro">Contact us for assistance &mdash; course choice, timing or payment.</p>
+    <form class="form" action="{{form_action}}" method="post">
+      <input type="hidden" name="subject" value="Hanku v3-opt1 — registration help: {{page_name}}">
+{{include: partials/form-hidden.html}}
+      <div class="form-grid">
+        <label><span class="visually-hidden">First name</span><input type="text" name="first_name" placeholder="First name *" required></label>
+        <label><span class="visually-hidden">Last name</span><input type="text" name="last_name" placeholder="Last name *" required></label>
+        <label><span class="visually-hidden">Email</span><input type="email" name="email" placeholder="Email *" required></label>
+        <label><span class="visually-hidden">Phone number</span><input type="tel" name="phone" placeholder="Phone number"></label>
+      </div>
+      <label><span class="visually-hidden">Reason for contact</span>
+        <select name="reason">
+          <option value="">Reason for contact</option>
+          <option>Issues / troubleshooting</option>
+          <option>Course selection</option>
+          <option>Pricing</option>
+          <option>General question</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label><span class="visually-hidden">How can we help?</span><textarea name="message" placeholder="How can we help?"></textarea></label>
+      <button class="btn btn--block" type="submit" data-cta="form-help-registering">Contact us</button>
+    </form>
+  </div>
+</div>
